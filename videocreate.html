@@ -1,0 +1,3124 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>本機端影音與圖片合成工具 v3.3 - 真 MP4 高速版</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Mediabunny 改由下方 JS 透過 ESM 動態載入（含多組 CDN 自動備援），避免舊 .cjs 網址失效 -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    input[type=range] {
+      accent-color: #4f46e5;
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: scale(0.97) translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col font-sans">
+
+  <!-- 頂部導覽列 -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
+      <div class="flex items-center space-x-3 min-w-0">
+        <div class="w-10 h-10 shrink-0 rounded-xl bg-brand-600 flex items-center justify-center text-white shadow-md shadow-brand-500/30">
+          <i class="fa-solid fa-wand-magic-sparkles text-lg"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center space-x-2 flex-wrap">
+            <h1 class="font-bold text-slate-900 text-base sm:text-lg leading-tight truncate">影音圖片合成工作台</h1>
+            <span class="px-1.5 py-0.5 bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded text-[10px] font-mono font-bold shadow-sm">v3.3 高速版</span>
+          </div>
+          <p class="text-[11px] sm:text-xs text-slate-500 truncate">100% 瀏覽器本地運算・WebCodecs 循序解碼・標準 fastStart MP4</p>
+        </div>
+      </div>
+      <div class="hidden sm:flex items-center space-x-2 shrink-0">
+        <span id="engineHeaderBadge" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-indigo-50 text-brand-700 border border-indigo-200">
+          <i class="fa-solid fa-microchip mr-1.5 text-[10px]"></i>
+          偵測編碼引擎中...
+        </span>
+        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5 animate-pulse"></span>
+          無伺服器安全架構
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 w-full">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- 左欄：素材與設定區 -->
+      <div class="lg:col-span-7 space-y-6">
+
+        <!-- 步驟 1：主畫面與聲音來源 -->
+        <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm transition-all hover:shadow-md">
+          <div class="flex items-center space-x-2.5 mb-4 pb-2 border-b border-slate-100">
+            <span class="w-7 h-7 rounded-lg bg-indigo-50 text-brand-600 flex items-center justify-center text-sm font-bold">1</span>
+            <h2 class="text-base font-bold text-slate-800">主畫面與聲音來源</h2>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- 主畫面來源 -->
+            <div class="space-y-2">
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500">
+                主畫面來源 (影片 / 圖片)
+              </label>
+              <div id="mainDropZone" class="border-2 border-dashed border-slate-300 hover:border-brand-500 rounded-xl p-4 text-center cursor-pointer transition-colors bg-slate-50/60 flex flex-col items-center justify-center min-h-[220px] relative group">
+                <input type="file" id="mainFileInput" accept="video/*,image/*" class="absolute inset-0 opacity-0 cursor-pointer w-full h-full z-10">
+                <div id="mainEmptyState" class="space-y-2 pointer-events-none">
+                  <div class="w-10 h-10 rounded-full bg-white shadow-sm flex items-center justify-center mx-auto text-slate-400 group-hover:text-brand-600 transition-colors">
+                    <i class="fa-solid fa-photo-film text-lg"></i>
+                  </div>
+                  <div class="text-xs text-slate-600 font-medium">點擊或拖放影片/圖片</div>
+                  <p class="text-[11px] text-slate-400">MP4, WebM, MOV, JPG, PNG 等</p>
+                </div>
+                <div id="mainSelectedInfo" class="hidden text-left w-full space-y-1.5 z-0 pointer-events-none">
+                  <div class="flex items-center space-x-2">
+                    <span id="mainTypeBadge" class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-brand-100 text-brand-700">影片</span>
+                    <span id="mainFileName" class="text-xs font-semibold text-slate-800 truncate block max-w-[160px]"></span>
+                  </div>
+                  <div id="mainMediaMeta" class="text-[11px] text-slate-500 font-mono">解析度: -- | 時長: --</div>
+                  <div id="mediaSecurityNote" class="text-[10px] text-emerald-600 flex items-center">
+                    <i class="fa-solid fa-circle-check mr-1"></i> 已啟用全圖完整投射渲染
+                  </div>
+                  <p class="text-[10px] text-slate-400 pt-1">點擊可重新選擇檔案</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- 新聲音來源 -->
+            <div class="space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 pt-0.5">
+                  新聲音來源 (音訊 / 影片音軌)
+                </label>
+                <div class="text-right flex flex-col items-end">
+                  <span class="text-[10px] text-brand-600 font-bold flex items-center space-x-1">
+                    <i class="fa-solid fa-cloud-arrow-down text-[9px]"></i>
+                    <span>外部音檔參考：</span>
+                  </span>
+                  <div class="flex items-center space-x-1.5 mt-1">
+                    <a href="https://yt5s.biz/" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 bg-blue-50 hover:bg-blue-100 text-blue-600 rounded text-[10px] font-bold border border-blue-200 transition-colors flex items-center space-x-1">
+                      <i class="fa-solid fa-bolt text-[9px]"></i>
+                      <span>yt5s.biz</span>
+                    </a>
+                    <a href="https://ytmp3.nu/" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 bg-red-50 hover:bg-red-100 text-red-600 rounded text-[10px] font-bold border border-red-200 transition-colors flex items-center space-x-1">
+                      <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i>
+                      <span>YTmp3</span>
+                    </a>
+                  </div>
+                </div>
+              </div>
+
+              <div class="border border-slate-200 rounded-xl p-3 bg-slate-50/70 space-y-2.5 min-h-[220px] flex flex-col justify-between">
+                <div id="audioDropZone" class="border-2 border-dashed border-slate-300 hover:border-brand-500 rounded-lg p-3 text-center cursor-pointer transition-colors bg-white flex flex-col items-center justify-center relative group flex-1 min-h-[85px]">
+                  <input type="file" id="audioFileInput" accept="audio/*,video/*" class="absolute inset-0 opacity-0 cursor-pointer w-full h-full z-10">
+                  <div id="audioEmptyState" class="flex items-center space-x-2.5 pointer-events-none py-1">
+                    <div class="w-8 h-8 rounded-full bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
+                      <i class="fa-solid fa-music text-sm"></i>
+                    </div>
+                    <div class="text-left">
+                      <div class="text-xs text-slate-800 font-bold">點擊或拖放音源檔案</div>
+                      <p class="text-[10px] text-slate-400">支援 MP3, WAV, M4A 或影片檔 (自動抽音軌)</p>
+                    </div>
+                  </div>
+                  <div id="audioSelectedInfo" class="hidden text-left w-full space-y-1 z-0 pointer-events-none">
+                    <div class="flex items-center space-x-2">
+                      <span id="audioTypeBadge" class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-purple-100 text-purple-700">音訊</span>
+                      <span id="audioFileName" class="text-xs font-semibold text-slate-800 truncate block max-w-[170px]"></span>
+                    </div>
+                    <div id="audioMediaMeta" class="text-[10px] text-slate-500 font-mono">原始時長: --</div>
+                  </div>
+                </div>
+
+                <!-- 支援小數點秒數的精準區間裁切 -->
+                <div class="space-y-1.5 bg-white p-2 rounded-lg border border-slate-200">
+                  <div class="flex items-center justify-between text-[10px] font-semibold text-slate-600">
+                    <span>音軌區間設定 (支援 0.1 秒)</span>
+                    <span id="audioRangeDuration" class="font-mono text-brand-600 font-bold">區間: 00:00.0</span>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <div class="flex items-center space-x-1 font-mono text-xs bg-slate-50 p-1 rounded border border-slate-200">
+                      <span class="text-[10px] text-slate-400">起:</span>
+                      <input type="number" id="audioStartMin" min="0" max="180" step="1" value="0" class="w-9 text-center border-none bg-transparent p-0 focus:outline-none">
+                      <span class="text-slate-400 font-bold">:</span>
+                      <input type="number" id="audioStartSec" min="0" max="59.9" step="0.1" value="0" class="w-11 text-center border-none bg-transparent p-0 focus:outline-none">
+                    </div>
+                    <div class="flex items-center space-x-1 font-mono text-xs bg-slate-50 p-1 rounded border border-slate-200">
+                      <span class="text-[10px] text-slate-400">訖:</span>
+                      <input type="number" id="audioEndMin" min="0" max="180" step="1" value="0" class="w-9 text-center border-none bg-transparent p-0 focus:outline-none">
+                      <span class="text-slate-400 font-bold">:</span>
+                      <input type="number" id="audioEndSec" min="0" max="59.9" step="0.1" value="0" class="w-11 text-center border-none bg-transparent p-0 focus:outline-none">
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 波形與試聽 -->
+                <div class="space-y-1">
+                  <div class="flex items-center justify-between text-[10px]">
+                    <span id="audioStatusText" class="text-slate-400">請載入檔案以啟動音軌診斷</span>
+                    <button id="testAudioBtn" type="button" class="hidden px-2.5 py-0.5 rounded bg-brand-50 hover:bg-brand-100 text-brand-700 font-bold border border-brand-200 transition-colors">
+                      <i class="fa-solid fa-volume-high mr-0.5"></i> 試聽區間
+                    </button>
+                  </div>
+                  <canvas id="waveformCanvas" class="w-full h-5 bg-slate-200/60 rounded overflow-hidden"></canvas>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 步驟 2：智慧字幕壓印 -->
+        <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm transition-all hover:shadow-md">
+          <div class="flex items-center justify-between mb-4 pb-2 border-b border-slate-100">
+            <div class="flex items-center space-x-2.5">
+              <span class="w-7 h-7 rounded-lg bg-indigo-50 text-brand-600 flex items-center justify-center text-sm font-bold">2</span>
+              <h2 class="text-base font-bold text-slate-800">智慧字幕壓印 (AI 聽寫 / SRT 純文字)</h2>
+            </div>
+            <div class="flex items-center space-x-2">
+              <span class="text-[11px] text-slate-400">啟用字幕</span>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" id="subtitleToggle" checked class="sr-only peer">
+                <div class="w-9 h-5 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-brand-600"></div>
+              </label>
+            </div>
+          </div>
+
+          <div id="subtitleControlsBody" class="space-y-4">
+            <!-- Gemini AI 聽寫區 -->
+            <div class="p-3.5 bg-gradient-to-r from-purple-50 via-indigo-50 to-brand-50 rounded-xl border border-indigo-200/80 space-y-3">
+              <div class="flex items-center justify-between flex-wrap gap-1">
+                <span class="text-xs font-bold text-indigo-950 flex items-center space-x-1.5">
+                  <i class="fa-solid fa-robot text-brand-600"></i>
+                  <span>Gemini AI 自動語音聽寫</span>
+                </span>
+                <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" class="text-[11px] text-brand-600 hover:text-brand-700 font-semibold underline">
+                  免費取得 Gemini API Key
+                </a>
+              </div>
+
+              <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <div class="relative flex-1">
+                  <input type="password" id="geminiApiKeyInput" placeholder="請貼上 Gemini API Key (僅安全保存於本機)" class="w-full pl-8 pr-8 py-1.5 text-xs bg-white border border-indigo-200 rounded-lg focus:ring-2 focus:ring-brand-500 focus:outline-none font-mono">
+                  <i class="fa-solid fa-key text-[10px] text-indigo-400 absolute left-2.5 top-2.5"></i>
+                  <button id="toggleKeyVisibility" type="button" class="text-slate-400 hover:text-slate-600 absolute right-2.5 top-2" title="顯示/隱藏金鑰">
+                    <i class="fa-solid fa-eye text-xs"></i>
+                  </button>
+                </div>
+
+                <!-- 支援選擇聽寫來源：主影片原聲 或 新聲音音軌 -->
+                <select id="aiSourceSelect" class="text-xs bg-white border border-indigo-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-brand-500 focus:outline-none text-slate-700 font-medium">
+                  <option value="auto" selected>自動選擇音軌</option>
+                  <option value="main">主影片原聲</option>
+                  <option value="audio">新聲音音軌</option>
+                </select>
+
+                <button id="triggerAiTranscriptionBtn" type="button" class="px-3.5 py-1.5 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-xs font-bold shadow-sm transition-all flex items-center justify-center space-x-1.5 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap">
+                  <i class="fa-solid fa-bolt text-[10px]"></i>
+                  <span>立即 AI 聽寫</span>
+                </button>
+              </div>
+
+              <div class="flex items-center justify-between text-[10px] text-indigo-700/80 gap-2 flex-wrap">
+                <span class="text-slate-500">圖片+配音也能直接聽寫新音軌（建議長度 8 分鐘內）</span>
+                <span id="aiTranscribeStatus" class="font-medium text-slate-500">API 就緒中</span>
+              </div>
+            </div>
+
+            <!-- SRT 純文字編輯區 -->
+            <div class="space-y-2">
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                <label class="block text-xs font-semibold text-slate-600">
+                  字幕純文字內容 (可直接修改文字或時間軸)
+                </label>
+                <div class="flex items-center space-x-1.5 flex-wrap">
+                  <input type="file" id="srtFileInput" accept=".srt,.txt" class="hidden">
+                  <button id="uploadSrtBtn" type="button" class="text-[11px] text-brand-600 hover:text-brand-700 font-bold flex items-center space-x-1 bg-brand-50 px-2 py-0.5 rounded border border-brand-200">
+                    <i class="fa-solid fa-file-arrow-up text-[10px]"></i>
+                    <span>匯入 .srt</span>
+                  </button>
+                  <button id="exportSrtBtn" type="button" class="text-[11px] text-emerald-700 hover:text-emerald-800 font-bold flex items-center space-x-1 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                    <i class="fa-solid fa-file-arrow-down text-[10px]"></i>
+                    <span>匯出 .srt</span>
+                  </button>
+                  <button id="restoreAiSrtBtn" type="button" class="hidden text-[11px] text-purple-700 hover:text-purple-800 font-bold flex items-center space-x-1 bg-purple-50 px-2 py-0.5 rounded border border-purple-200 transition-colors" title="恢復為 AI 剛辨識完成的初始文字檔">
+                    <i class="fa-solid fa-arrow-rotate-left text-[10px]"></i>
+                    <span>還原 AI 原始檔</span>
+                  </button>
+                  <button id="clearSrtBtn" type="button" class="text-[11px] text-slate-400 hover:text-rose-600 px-1">
+                    清空
+                  </button>
+                </div>
+              </div>
+
+              <textarea id="subtitleInput" rows="6" placeholder="AI 聽寫完成後會自動填入標準 SRT 字幕；您可直接修改文字或時間。亦支援拖入 .srt 檔案，或直接貼上逐行純文案（系統自動均分時間軸）。" class="w-full text-xs p-3 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-brand-500 focus:outline-none font-mono custom-scrollbar leading-relaxed"></textarea>
+
+              <div class="flex items-center justify-between text-[10px] text-slate-400">
+                <span id="subtitleCountText">已解析: 0 句字幕</span>
+                <span class="text-emerald-600"><i class="fa-solid fa-text-width mr-1"></i>已啟用自動折行防裁切（相容 9:16 直式）</span>
+              </div>
+            </div>
+
+            <!-- 字幕外觀控制 -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
+              <div class="space-y-1">
+                <div class="flex items-center justify-between text-[11px] font-semibold text-slate-600">
+                  <span>字體大小</span>
+                  <span id="subFontSizeLabel" class="font-mono text-brand-600">28px</span>
+                </div>
+                <input type="range" id="subFontSizeSlider" min="16" max="60" value="28" class="w-full h-1.5 bg-slate-200 rounded appearance-none cursor-pointer">
+              </div>
+
+              <div class="space-y-1">
+                <label class="block text-[11px] font-semibold text-slate-600">顯示位置</label>
+                <select id="subPositionSelect" class="w-full text-xs bg-white border border-slate-300 rounded-lg p-1.5 focus:outline-none">
+                  <option value="bottom" selected>底部居中 (預設)</option>
+                  <option value="center">畫面正中央</option>
+                  <option value="top">頂部居中</option>
+                </select>
+              </div>
+
+              <div class="space-y-1">
+                <label class="block text-[11px] font-semibold text-slate-600">文字配色樣式</label>
+                <select id="subColorSelect" class="w-full text-xs bg-white border border-slate-300 rounded-lg p-1.5 focus:outline-none">
+                  <option value="#ffffff" selected>白字 + 經典黑描邊</option>
+                  <option value="#facc15">黃字 + 經典黑描邊</option>
+                  <option value="#38bdf8">天藍字 + 經典黑描邊</option>
+                  <option value="#000000">黑字 + 經典白描邊</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 步驟 3：混音與音訊控制 -->
+        <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm transition-all hover:shadow-md">
+          <div class="flex items-center justify-between mb-4 pb-2 border-b border-slate-100">
+            <div class="flex items-center space-x-2.5">
+              <span class="w-7 h-7 rounded-lg bg-indigo-50 text-brand-600 flex items-center justify-center text-sm font-bold">3</span>
+              <h2 class="text-base font-bold text-slate-800">混音與音訊控制</h2>
+            </div>
+            <div class="flex items-center space-x-1.5 text-xs text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">
+              <i class="fa-solid fa-wave-square text-[11px] text-brand-600"></i>
+              <span>離線 48kHz 雙軌精準混音</span>
+            </div>
+          </div>
+
+          <div class="space-y-4">
+            <div id="mainAudioGroup" class="p-4 bg-slate-50 rounded-xl border border-slate-200/80 space-y-3">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-2">
+                  <i class="fa-solid fa-video text-slate-500 text-sm"></i>
+                  <span class="text-xs font-semibold text-slate-700">主畫面原聲音軌 (PCM 記憶體)</span>
+                </div>
+                <div class="flex items-center space-x-2">
+                  <span class="text-[11px] text-slate-400">啟用原聲</span>
+                  <label class="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" id="mainAudioToggle" checked class="sr-only peer">
+                    <div class="w-9 h-5 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-brand-600"></div>
+                  </label>
+                </div>
+              </div>
+
+              <div class="flex items-center space-x-3 pt-1">
+                <div class="w-5 text-center text-slate-400">
+                  <i class="fa-solid fa-volume-low text-xs"></i>
+                </div>
+                <input type="range" id="mainVolumeSlider" min="0" max="200" value="100" class="flex-1 h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer">
+                <div class="w-14 text-right">
+                  <span id="mainVolumeLabel" class="text-xs font-mono font-bold text-slate-700 bg-white px-2 py-0.5 rounded border border-slate-200 shadow-sm">100%</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="p-4 bg-slate-50 rounded-xl border border-slate-200/80 space-y-3">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-2">
+                  <i class="fa-solid fa-music text-brand-600 text-sm"></i>
+                  <span class="text-xs font-semibold text-slate-700">新聲音音軌</span>
+                </div>
+                <span class="text-[10px] font-medium bg-brand-50 text-brand-700 px-2 py-0.5 rounded border border-brand-200/60">
+                  獨立音軌
+                </span>
+              </div>
+
+              <div class="flex items-center space-x-3 pt-1">
+                <div class="w-5 text-center text-slate-400">
+                  <i class="fa-solid fa-volume-high text-xs"></i>
+                </div>
+                <input type="range" id="audioVolumeSlider" min="0" max="200" value="100" class="flex-1 h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer">
+                <div class="w-14 text-right">
+                  <span id="audioVolumeLabel" class="text-xs font-mono font-bold text-brand-600 bg-white px-2 py-0.5 rounded border border-slate-200 shadow-sm">100%</span>
+                </div>
+              </div>
+
+              <div class="pt-2.5 mt-2 border-t border-slate-200/60 flex items-center justify-between flex-wrap gap-2">
+                <div class="flex items-center space-x-1.5">
+                  <label for="audioOffsetInput" class="text-xs font-medium text-slate-600">起始播放偏移 (秒):</label>
+                  <span class="text-[10px] text-slate-400">（正值延後・負值提前）</span>
+                </div>
+                <div class="flex items-center space-x-2">
+                  <input type="number" id="audioOffsetInput" value="0.0" step="0.1" class="w-20 px-2 py-1 text-xs border border-slate-300 rounded-lg text-center font-mono focus:ring-1 focus:ring-brand-500 focus:outline-none bg-white">
+                  <span class="text-xs text-slate-500">秒</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 步驟 4：輸出時長、畫質比例與幀率 -->
+        <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm transition-all hover:shadow-md">
+          <div class="flex items-center space-x-2.5 mb-4 pb-2 border-b border-slate-100">
+            <span class="w-7 h-7 rounded-lg bg-indigo-50 text-brand-600 flex items-center justify-center text-sm font-bold">4</span>
+            <h2 class="text-base font-bold text-slate-800">輸出時長、畫質與幀率</h2>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="space-y-1.5">
+              <label class="block text-xs font-semibold text-slate-600">時長設定模式</label>
+              <select id="durationModeSelect" class="w-full text-xs font-medium bg-slate-50 border border-slate-300 rounded-xl p-2.5 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                <option value="main">跟隨主畫面長度 (預設)</option>
+                <option value="audio">跟隨新聲音長度</option>
+                <option value="custom">自訂固定秒數</option>
+              </select>
+              <div id="customDurationBox" class="hidden mt-2 flex items-center space-x-2">
+                <input type="number" id="customDurationInput" value="15" min="1" max="600" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2 focus:ring-1 focus:ring-brand-500">
+                <span class="text-xs text-slate-500 whitespace-nowrap">秒</span>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <label class="block text-xs font-semibold text-slate-600">輸出解析度 / 比例</label>
+              <select id="resolutionSelect" class="w-full text-xs font-medium bg-slate-50 border border-slate-300 rounded-xl p-2.5 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                <option value="original" selected>保持原始比例 (預設)</option>
+                <option value="720p">720p (1280x720 橫向)</option>
+                <option value="portrait">直向 9:16 (720x1280)</option>
+                <option value="1080p">1080p (1920x1080)</option>
+                <option value="square">正方形 1:1 (720x720)</option>
+              </select>
+            </div>
+
+            <div class="space-y-1.5">
+              <label class="block text-xs font-semibold text-slate-600">輸出幀率 (FPS)</label>
+              <select id="fpsSelect" class="w-full text-xs font-medium bg-slate-50 border border-slate-300 rounded-xl p-2.5 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                <option value="30" selected>30 fps (標準流暢)</option>
+                <option value="24">24 fps (電影感・省時約 20%)</option>
+                <option value="15">15 fps (圖片配音・省時一半)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- 右欄：即時預覽與匯出區 -->
+      <div class="lg:col-span-5 space-y-6">
+
+        <!-- 即時同步預覽 -->
+        <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm flex flex-col">
+          <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-100">
+            <h2 class="text-base font-bold text-slate-800 flex items-center space-x-2">
+              <i class="fa-solid fa-display text-brand-600"></i>
+              <span>即時同步預覽 (含字幕)</span>
+            </h2>
+            <span id="previewStatusBadge" class="text-[10px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded font-mono">待機中</span>
+          </div>
+
+          <div class="relative bg-slate-950 rounded-xl overflow-hidden shadow-inner aspect-video flex items-center justify-center group">
+            <canvas id="previewCanvas" class="max-w-full max-h-full object-contain"></canvas>
+
+            <div id="previewPlaceholder" class="absolute inset-0 flex flex-col items-center justify-center text-slate-500 space-y-2 pointer-events-none p-4 text-center">
+              <i class="fa-solid fa-clapperboard text-3xl text-slate-700"></i>
+              <p class="text-xs">請先於左側載入畫面或音訊檔案</p>
+            </div>
+
+            <button id="overlayPlayBtn" type="button" class="hidden absolute w-14 h-14 rounded-full bg-white/90 hover:bg-white text-brand-600 shadow-xl flex items-center justify-center text-xl transition-transform transform active:scale-95 z-20">
+              <i class="fa-solid fa-play ml-1"></i>
+            </button>
+          </div>
+
+          <div class="mt-3 space-y-2 bg-slate-50 p-3 rounded-xl border border-slate-200/80">
+            <input type="range" id="timelineSlider" min="0" max="100" value="0" step="0.05" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer">
+
+            <div class="flex items-center justify-between text-xs pt-1">
+              <div class="flex items-center space-x-3">
+                <button id="playPauseBtn" type="button" class="w-8 h-8 rounded-lg bg-brand-600 hover:bg-brand-700 text-white flex items-center justify-center transition-colors">
+                  <i class="fa-solid fa-play text-xs"></i>
+                </button>
+                <button id="stopBtn" type="button" class="w-8 h-8 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 flex items-center justify-center transition-colors">
+                  <i class="fa-solid fa-stop text-xs"></i>
+                </button>
+              </div>
+
+              <div class="font-mono text-[11px] text-slate-600 bg-white px-2 py-1 rounded border border-slate-200">
+                <span id="currentTimeDisplay">00:00.0</span> / <span id="totalTimeDisplay">00:00.0</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 合成與匯出控制 -->
+        <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4">
+          <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+            <div class="flex items-center space-x-2">
+              <i class="fa-solid fa-cloud-arrow-down text-brand-600"></i>
+              <h2 class="text-base font-bold text-slate-800">合成與影片匯出</h2>
+            </div>
+            <span id="wakeLockBadge" class="hidden text-[10px] font-medium bg-indigo-50 text-brand-700 px-2 py-0.5 rounded-full border border-brand-200/60 flex items-center space-x-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-brand-600 animate-pulse"></span>
+              <span>防休眠運作中</span>
+            </span>
+          </div>
+
+          <p id="exportEngineTip" class="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 leading-relaxed">
+            正在載入 <strong>Mediabunny</strong> 並偵測目前尺寸的 <strong>WebCodecs</strong> 支援度...
+          </p>
+
+          <button id="startExportBtn" type="button" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white font-bold text-sm shadow-lg shadow-brand-500/25 transition-all flex items-center justify-center space-x-2 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed">
+            <i class="fa-solid fa-bolt text-base"></i>
+            <span>開始高速合成並匯出標準 MP4</span>
+          </button>
+
+          <!-- WebCodecs 失敗錯誤卡片（禁止靜默回落） -->
+          <div id="exportErrorCard" class="hidden p-4 bg-rose-50 rounded-xl border border-rose-200 space-y-2.5">
+            <div class="flex items-center space-x-2 text-rose-800 font-bold text-xs">
+              <i class="fa-solid fa-triangle-exclamation text-rose-600 text-sm"></i>
+              <span>WebCodecs 標準 MP4 匯出失敗（已阻止靜默回落）</span>
+            </div>
+            <p id="exportErrorMessage" class="text-[11px] text-rose-700 font-mono bg-white/80 p-2 rounded border border-rose-200 break-words leading-relaxed"></p>
+            <div class="flex flex-col sm:flex-row gap-2 pt-1">
+              <button id="manualFallbackExportBtn" type="button" class="flex-1 py-2 px-3 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-bold text-xs transition-colors flex items-center justify-center space-x-1.5">
+                <i class="fa-solid fa-life-ring"></i>
+                <span>手動改用 MediaRecorder 備援匯出</span>
+              </button>
+              <button id="dismissErrorBtn" type="button" class="py-2 px-3 bg-white border border-rose-300 text-rose-700 hover:bg-rose-100/50 rounded-lg font-medium text-xs transition-colors">
+                關閉
+              </button>
+            </div>
+          </div>
+
+          <!-- 進度顯示 -->
+          <div id="exportProgressContainer" class="hidden p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
+            <div class="flex items-center justify-between text-xs gap-2">
+              <span id="exportStatusText" class="font-semibold text-slate-700 flex items-center min-w-0">
+                <i class="fa-solid fa-circle-notch fa-spin text-brand-600 mr-2 shrink-0"></i>
+                <span class="truncate">正在準備編碼管線...</span>
+              </span>
+              <span id="exportPercentText" class="font-mono font-bold text-brand-600 shrink-0">0%</span>
+            </div>
+
+            <div class="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
+              <div id="exportProgressBar" class="bg-brand-600 h-2.5 rounded-full transition-all duration-100" style="width: 0%"></div>
+            </div>
+
+            <div class="flex items-center justify-between text-[11px] text-slate-400">
+              <span id="exportFrameCounter">影格: 0 / 0</span>
+              <button id="cancelExportBtn" type="button" class="text-rose-600 hover:text-rose-700 font-semibold">
+                <i class="fa-solid fa-xmark mr-0.5"></i> 取消匯出
+              </button>
+            </div>
+          </div>
+
+          <!-- 完成卡片 -->
+          <div id="exportSuccessCard" class="hidden p-4 bg-emerald-50 rounded-xl border border-emerald-200 space-y-3">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center space-x-2 text-emerald-800 font-bold text-xs">
+                <i class="fa-solid fa-circle-check text-emerald-600 text-base"></i>
+                <span id="exportSuccessTitle">合成成功！</span>
+              </div>
+              <span id="exportCodecBadge" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300">MP4</span>
+            </div>
+            <p id="exportSuccessDesc" class="text-[11px] text-emerald-700 leading-relaxed"></p>
+
+            <div class="pt-1 flex flex-col sm:flex-row gap-2">
+              <a id="downloadResultBtn" download="composite_video.mp4" class="flex-1 py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-xs text-center shadow-md shadow-emerald-600/20 transition-colors flex items-center justify-center space-x-1.5">
+                <i class="fa-solid fa-download"></i>
+                <span id="downloadBtnText">下載合成影片</span>
+              </a>
+              <button id="previewResultBtn" type="button" class="py-2.5 px-3 bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-100/50 rounded-lg font-medium text-xs transition-colors">
+                試播並測試拖曳
+              </button>
+            </div>
+          </div>
+
+          <!-- 影片檔頭診斷體檢面板 -->
+          <div class="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center space-x-1.5">
+                <i class="fa-solid fa-stethoscope text-brand-600 text-sm"></i>
+                <span class="text-xs font-bold text-slate-800">影片檔頭診斷體檢</span>
+              </div>
+              <div class="flex items-center space-x-1.5">
+                <input type="file" id="inspectFileInput" accept="video/*,.mp4,.webm,.mov" class="hidden">
+                <button id="inspectFileBtn" type="button" class="text-[11px] font-bold text-brand-700 bg-brand-50 hover:bg-brand-100 border border-brand-200 px-2.5 py-1 rounded-lg transition-colors flex items-center space-x-1">
+                  <i class="fa-solid fa-magnifying-glass text-[10px]"></i>
+                  <span>體檢已下載影片</span>
+                </button>
+                <button id="copyDiagnosticBtn" type="button" class="hidden text-[11px] font-bold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 px-2 py-1 rounded-lg transition-colors flex items-center space-x-1">
+                  <i class="fa-solid fa-copy text-[10px]"></i>
+                  <span>複製</span>
+                </button>
+              </div>
+            </div>
+            <pre id="diagnosticOutput" class="text-[10px] sm:text-[11px] font-mono bg-slate-900 text-emerald-300 p-3 rounded-lg overflow-x-auto whitespace-pre-wrap leading-relaxed">尚未執行體檢。
+・可直接點「體檢已下載影片」選擇舊檔案檢查
+・或於匯出完成後自動顯示最新成品的檔頭分析</pre>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- 隱藏的媒體解碼元素 -->
+  <div class="hidden">
+    <video id="workerMainVideo" playsinline muted preload="auto" crossorigin="anonymous"></video>
+    <img id="workerMainImage" alt="worker image" crossorigin="anonymous">
+  </div>
+
+  <!-- 成品試播彈窗 -->
+  <div id="resultModal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-5 space-y-4 shadow-2xl animate-fade-in">
+      <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+        <h3 class="font-bold text-slate-800 text-sm flex items-center space-x-2">
+          <i class="fa-solid fa-circle-play text-brand-600"></i>
+          <span>合成影片成果試播（可直接拖曳下方進度條驗證）</span>
+        </h3>
+        <button id="closeModalBtn" type="button" class="text-slate-400 hover:text-slate-600 p-1">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <div class="bg-black rounded-xl overflow-hidden aspect-video flex items-center justify-center">
+        <video id="modalVideoPlayer" controls playsinline class="w-full h-full object-contain"></video>
+      </div>
+      <div class="flex items-center justify-between text-[11px] text-slate-500">
+        <span id="modalMetaText">提示：隨意點擊進度條中後段測試跳轉是否順暢</span>
+        <button id="closeModalBtn2" type="button" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold">
+          關閉
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 通知容器 -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col space-y-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // 1. 全域狀態管理與 Blob URL 追蹤
+    // =========================================================================
+    const state = {
+      mainType: null,
+      mainFile: null,
+      mainObjectUrl: null,
+      mainDuration: 0,
+      mainWidth: 0,
+      mainHeight: 0,
+      mainAudioBuffer: null,
+
+      rawAudioBuffer: null,
+      audioBuffer: null,
+      audioDuration: 0,
+      audioStartSecTotal: 0,
+      audioEndSecTotal: 0,
+
+      mainAudioEnabled: true,
+      mainVolume: 1.0,
+      audioVolume: 1.0,
+      audioOffset: 0.0,
+
+      subtitlesEnabled: true,
+      subtitles: [],
+      originalAiSrt: '',
+      subFontSize: 28,
+      subPosition: 'bottom',
+      subColor: '#ffffff',
+      isTranscribing: false,
+
+      durationMode: 'main',
+      customDuration: 15,
+      resolution: 'original',
+      fps: 30,
+
+      isPlaying: false,
+      currentTime: 0,
+      totalDuration: 0,
+      animFrameId: null,
+
+      isExporting: false,
+      cancelExportRequested: false,
+      exportBlob: null,
+      exportObjectUrl: null,
+      modalObjectUrl: null,
+      exportMimeType: 'video/mp4',
+      lastDiagnosticText: '',
+
+      wakeLockSentinel: null,
+      webCodecsAvailable: false
+    };
+
+    // =========================================================================
+    // 1.5 Mediabunny ESM 動態載入器（多組 CDN 自動備援）
+    // =========================================================================
+    let mediabunnyLoadPromise = null;
+
+    function loadMediabunny() {
+      if (window.Mediabunny) {
+        return Promise.resolve(window.Mediabunny);
+      }
+      if (mediabunnyLoadPromise) {
+        return mediabunnyLoadPromise;
+      }
+
+      const cdnCandidates = [
+        'https://cdn.jsdelivr.net/npm/mediabunny@1.66.5/+esm',
+        'https://cdn.jsdelivr.net/npm/mediabunny/+esm',
+        'https://unpkg.com/mediabunny?module'
+      ];
+
+      mediabunnyLoadPromise = (async () => {
+        let lastErr = null;
+        for (const url of cdnCandidates) {
+          try {
+            const mod = await import(url);
+            if (mod && (mod.Output || (mod.default && mod.default.Output))) {
+              const lib = mod.Output ? mod : mod.default;
+              window.Mediabunny = lib;
+              console.log('Mediabunny 載入成功:', url);
+              return lib;
+            }
+          } catch (err) {
+            lastErr = err;
+            console.warn('Mediabunny CDN 載入失敗，嘗試備援網址:', url, err);
+          }
+        }
+        mediabunnyLoadPromise = null;
+        throw lastErr || new Error('所有 Mediabunny CDN 備援網址皆無法載入');
+      })();
+
+      return mediabunnyLoadPromise;
+    }
+
+    // =========================================================================
+    // 2. DOM 元素參照
+    // =========================================================================
+    const engineHeaderBadge = document.getElementById('engineHeaderBadge');
+    const exportEngineTip = document.getElementById('exportEngineTip');
+
+    const mainFileInput = document.getElementById('mainFileInput');
+    const mainEmptyState = document.getElementById('mainEmptyState');
+    const mainSelectedInfo = document.getElementById('mainSelectedInfo');
+    const mainTypeBadge = document.getElementById('mainTypeBadge');
+    const mainFileName = document.getElementById('mainFileName');
+    const mainMediaMeta = document.getElementById('mainMediaMeta');
+    const mediaSecurityNote = document.getElementById('mediaSecurityNote');
+
+    const audioFileInput = document.getElementById('audioFileInput');
+    const audioEmptyState = document.getElementById('audioEmptyState');
+    const audioSelectedInfo = document.getElementById('audioSelectedInfo');
+    const audioTypeBadge = document.getElementById('audioTypeBadge');
+    const audioFileName = document.getElementById('audioFileName');
+    const audioMediaMeta = document.getElementById('audioMediaMeta');
+    const audioStartMin = document.getElementById('audioStartMin');
+    const audioStartSec = document.getElementById('audioStartSec');
+    const audioEndMin = document.getElementById('audioEndMin');
+    const audioEndSec = document.getElementById('audioEndSec');
+    const audioRangeDuration = document.getElementById('audioRangeDuration');
+    const audioStatusText = document.getElementById('audioStatusText');
+    const testAudioBtn = document.getElementById('testAudioBtn');
+    const waveformCanvas = document.getElementById('waveformCanvas');
+    const waveformCtx = waveformCanvas.getContext('2d');
+
+    const geminiApiKeyInput = document.getElementById('geminiApiKeyInput');
+    const toggleKeyVisibility = document.getElementById('toggleKeyVisibility');
+    const aiSourceSelect = document.getElementById('aiSourceSelect');
+    const triggerAiTranscriptionBtn = document.getElementById('triggerAiTranscriptionBtn');
+    const aiTranscribeStatus = document.getElementById('aiTranscribeStatus');
+
+    const subtitleToggle = document.getElementById('subtitleToggle');
+    const subtitleControlsBody = document.getElementById('subtitleControlsBody');
+    const subtitleInput = document.getElementById('subtitleInput');
+    const subtitleCountText = document.getElementById('subtitleCountText');
+    const uploadSrtBtn = document.getElementById('uploadSrtBtn');
+    const exportSrtBtn = document.getElementById('exportSrtBtn');
+    const restoreAiSrtBtn = document.getElementById('restoreAiSrtBtn');
+    const srtFileInput = document.getElementById('srtFileInput');
+    const clearSrtBtn = document.getElementById('clearSrtBtn');
+    const subFontSizeSlider = document.getElementById('subFontSizeSlider');
+    const subFontSizeLabel = document.getElementById('subFontSizeLabel');
+    const subPositionSelect = document.getElementById('subPositionSelect');
+    const subColorSelect = document.getElementById('subColorSelect');
+
+    const mainAudioGroup = document.getElementById('mainAudioGroup');
+    const mainAudioToggle = document.getElementById('mainAudioToggle');
+    const mainVolumeSlider = document.getElementById('mainVolumeSlider');
+    const mainVolumeLabel = document.getElementById('mainVolumeLabel');
+    const audioVolumeSlider = document.getElementById('audioVolumeSlider');
+    const audioVolumeLabel = document.getElementById('audioVolumeLabel');
+    const audioOffsetInput = document.getElementById('audioOffsetInput');
+
+    const durationModeSelect = document.getElementById('durationModeSelect');
+    const customDurationBox = document.getElementById('customDurationBox');
+    const customDurationInput = document.getElementById('customDurationInput');
+    const resolutionSelect = document.getElementById('resolutionSelect');
+    const fpsSelect = document.getElementById('fpsSelect');
+
+    const previewCanvas = document.getElementById('previewCanvas');
+    const previewCtx = previewCanvas.getContext('2d');
+    const previewPlaceholder = document.getElementById('previewPlaceholder');
+    const previewStatusBadge = document.getElementById('previewStatusBadge');
+    const playPauseBtn = document.getElementById('playPauseBtn');
+    const overlayPlayBtn = document.getElementById('overlayPlayBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const timelineSlider = document.getElementById('timelineSlider');
+    const currentTimeDisplay = document.getElementById('currentTimeDisplay');
+    const totalTimeDisplay = document.getElementById('totalTimeDisplay');
+
+    const startExportBtn = document.getElementById('startExportBtn');
+    const exportErrorCard = document.getElementById('exportErrorCard');
+    const exportErrorMessage = document.getElementById('exportErrorMessage');
+    const manualFallbackExportBtn = document.getElementById('manualFallbackExportBtn');
+    const dismissErrorBtn = document.getElementById('dismissErrorBtn');
+
+    const exportProgressContainer = document.getElementById('exportProgressContainer');
+    const exportProgressBar = document.getElementById('exportProgressBar');
+    const exportStatusText = document.getElementById('exportStatusText');
+    const exportPercentText = document.getElementById('exportPercentText');
+    const exportFrameCounter = document.getElementById('exportFrameCounter');
+    const cancelExportBtn = document.getElementById('cancelExportBtn');
+    const exportSuccessCard = document.getElementById('exportSuccessCard');
+    const exportSuccessTitle = document.getElementById('exportSuccessTitle');
+    const exportCodecBadge = document.getElementById('exportCodecBadge');
+    const exportSuccessDesc = document.getElementById('exportSuccessDesc');
+    const downloadResultBtn = document.getElementById('downloadResultBtn');
+    const downloadBtnText = document.getElementById('downloadBtnText');
+    const previewResultBtn = document.getElementById('previewResultBtn');
+    const wakeLockBadge = document.getElementById('wakeLockBadge');
+
+    const inspectFileInput = document.getElementById('inspectFileInput');
+    const inspectFileBtn = document.getElementById('inspectFileBtn');
+    const copyDiagnosticBtn = document.getElementById('copyDiagnosticBtn');
+    const diagnosticOutput = document.getElementById('diagnosticOutput');
+
+    const workerMainVideo = document.getElementById('workerMainVideo');
+    const workerMainImage = document.getElementById('workerMainImage');
+
+    const resultModal = document.getElementById('resultModal');
+    const modalVideoPlayer = document.getElementById('modalVideoPlayer');
+    const modalMetaText = document.getElementById('modalMetaText');
+    const closeModalBtn = document.getElementById('closeModalBtn');
+    const closeModalBtn2 = document.getElementById('closeModalBtn2');
+
+    let audioCtx = null;
+    let previewAudioSource = null;
+    let previewMainAudioSource = null;
+    let previewAudioGain = null;
+    let previewMainGain = null;
+    let previewStartTimestamp = 0;
+    let testAudioSource = null;
+
+    // =========================================================================
+    // 3. 通用工具函式
+    // =========================================================================
+    function getAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContextClass();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function safeRevokeUrl(url) {
+      if (url && typeof url === 'string' && url.startsWith('blob:')) {
+        try { URL.revokeObjectURL(url); } catch (e) {}
+      }
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        warning: 'bg-amber-500 text-white',
+        info: 'bg-slate-800 text-white'
+      };
+      const icons = {
+        success: 'fa-circle-check',
+        error: 'fa-circle-exclamation',
+        warning: 'fa-triangle-exclamation',
+        info: 'fa-circle-info'
+      };
+
+      toast.className = `flex items-center space-x-2 px-4 py-2.5 rounded-xl shadow-lg text-xs font-medium transition-all transform duration-300 translate-y-2 opacity-0 pointer-events-auto ${colors[type] || colors.info}`;
+
+      const iconEl = document.createElement('i');
+      iconEl.className = `fa-solid ${icons[type] || icons.info} shrink-0`;
+
+      const textEl = document.createElement('span');
+      textEl.textContent = String(message);
+
+      toast.appendChild(iconEl);
+      toast.appendChild(textEl);
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 350);
+      }, 3600);
+    }
+
+    function formatTime(seconds) {
+      if (isNaN(seconds) || seconds < 0) seconds = 0;
+      const m = Math.floor(seconds / 60);
+      const s = Math.floor(seconds % 60);
+      const ms = Math.floor((seconds - Math.floor(seconds)) * 10);
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${ms}`;
+    }
+
+    function formatSrtTimestamp(seconds) {
+      const clamped = Math.max(0, seconds);
+      const hrs = Math.floor(clamped / 3600);
+      const mins = Math.floor((clamped % 3600) / 60);
+      const secs = Math.floor(clamped % 60);
+      const ms = Math.round((clamped - Math.floor(clamped)) * 1000);
+      return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')},${String(ms % 1000).padStart(3, '0')}`;
+    }
+
+    function updateExportProgressUI(statusLabel, percent, frameLabel = '') {
+      exportStatusText.innerHTML = '<i class="fa-solid fa-gear fa-spin text-brand-600 mr-2 shrink-0"></i>';
+      const span = document.createElement('span');
+      span.className = 'truncate';
+      span.textContent = statusLabel;
+      exportStatusText.appendChild(span);
+
+      const safePct = Math.max(0, Math.min(100, Math.floor(percent)));
+      exportProgressBar.style.width = `${safePct}%`;
+      exportPercentText.textContent = `${safePct}%`;
+      if (frameLabel) {
+        exportFrameCounter.textContent = frameLabel;
+      }
+    }
+
+    // =========================================================================
+    // 4. 純 JS 影片二進位檔頭體檢器（ISOBMFF MP4 / fMP4 / WebM）
+    // =========================================================================
+    function readFourCC(view, offset) {
+      if (offset + 4 > view.byteLength) return '????';
+      return String.fromCharCode(
+        view.getUint8(offset),
+        view.getUint8(offset + 1),
+        view.getUint8(offset + 2),
+        view.getUint8(offset + 3)
+      );
+    }
+
+    function readUint64(view, offset) {
+      const high = view.getUint32(offset, false);
+      const low = view.getUint32(offset + 4, false);
+      return high * 4294967296 + low;
+    }
+
+    function parseBoxes(view, start, end, onBox) {
+      let offset = start;
+      while (offset + 8 <= end) {
+        let size = view.getUint32(offset, false);
+        const type = readFourCC(view, offset + 4);
+        let headerSize = 8;
+
+        if (size === 1) {
+          if (offset + 16 > end) break;
+          size = readUint64(view, offset + 8);
+          headerSize = 16;
+        } else if (size === 0) {
+          size = end - offset;
+        }
+
+        if (size < headerSize || offset + size > end) {
+          break;
+        }
+
+        onBox(type, offset, offset + headerSize, offset + size);
+        offset += size;
+      }
+    }
+
+    function inspectMediaArrayBuffer(arrayBuffer, fileName = '未知檔案', extraInfo = '') {
+      const view = new DataView(arrayBuffer);
+      const len = view.byteLength;
+      const sizeMb = (len / (1024 * 1024)).toFixed(2);
+      const lines = [];
+
+      lines.push(`=== 影片檔頭體檢報告 (v3.3) ===`);
+      lines.push(`檔名: ${fileName} (${sizeMb} MB)`);
+      if (extraInfo) lines.push(`來源引擎: ${extraInfo}`);
+
+      if (len < 16) {
+        lines.push(`錯誤: 檔案過小，無法解析容器格式`);
+        return lines.join('\n');
+      }
+
+      if (view.getUint8(0) === 0x1A && view.getUint8(1) === 0x45 && view.getUint8(2) === 0xDF && view.getUint8(3) === 0xA3) {
+        lines.push(`真實容器: WebM / Matroska (EBML)`);
+        lines.push(`診斷: 若副檔名是 .mp4，代表這是「假 MP4」（WebM 內容），手機相簿容易出現時間軸異常或無法拖曳！`);
+        return lines.join('\n');
+      }
+
+      const firstType = readFourCC(view, 4);
+      if (firstType !== 'ftyp') {
+        lines.push(`真實容器: 非標準 MP4 (前 4 位元組標記: "${firstType}")`);
+        lines.push(`診斷: 檔頭缺少 ftyp，不是標準 ISOBMFF MP4 檔案`);
+        return lines.join('\n');
+      }
+
+      const topBoxes = [];
+      let ftypBrand = '';
+      let moovPos = -1;
+      let mdatPos = -1;
+      let moofCount = 0;
+      let sidxCount = 0;
+      let mvhdInfo = null;
+      const tracks = [];
+
+      parseBoxes(view, 0, len, (type, boxStart, bodyStart, boxEnd) => {
+        topBoxes.push(type);
+        if (type === 'ftyp' && bodyStart + 4 <= boxEnd) {
+          ftypBrand = readFourCC(view, bodyStart);
+        } else if (type === 'moof') {
+          moofCount++;
+        } else if (type === 'sidx') {
+          sidxCount++;
+        } else if (type === 'mdat' && mdatPos === -1) {
+          mdatPos = boxStart;
+        } else if (type === 'moov') {
+          moovPos = boxStart;
+          parseBoxes(view, bodyStart, boxEnd, (mType, _ms, mBody, mEnd) => {
+            if (mType === 'mvhd' && mBody + 20 <= mEnd) {
+              const ver = view.getUint8(mBody);
+              if (ver === 1 && mBody + 32 <= mEnd) {
+                const timescale = view.getUint32(mBody + 20, false);
+                const duration = readUint64(view, mBody + 24);
+                mvhdInfo = { version: 1, timescale, duration, seconds: timescale ? duration / timescale : 0 };
+              } else {
+                const timescale = view.getUint32(mBody + 12, false);
+                const duration = view.getUint32(mBody + 16, false);
+                mvhdInfo = { version: 0, timescale, duration, seconds: timescale ? duration / timescale : 0 };
+              }
+            } else if (mType === 'trak') {
+              const trak = { handler: 'unknown', codec: 'unknown', durationSec: null, sampleCount: null, keyFrameCount: null, hasStss: false, sttsDurationSec: null };
+              let mdhdTimescale = 0;
+              parseBoxes(view, mBody, mEnd, (tType, _ts, tBody, tEnd) => {
+                if (tType === 'mdia') {
+                  parseBoxes(view, tBody, tEnd, (mdType, _mds, mdBody, mdEnd) => {
+                    if (mdType === 'mdhd' && mdBody + 20 <= mdEnd) {
+                      const ver = view.getUint8(mdBody);
+                      if (ver === 1 && mdBody + 32 <= mdEnd) {
+                        mdhdTimescale = view.getUint32(mdBody + 20, false);
+                        const dur = readUint64(view, mdBody + 24);
+                        trak.durationSec = mdhdTimescale ? dur / mdhdTimescale : 0;
+                      } else {
+                        mdhdTimescale = view.getUint32(mdBody + 12, false);
+                        const dur = view.getUint32(mdBody + 16, false);
+                        trak.durationSec = mdhdTimescale ? dur / mdhdTimescale : 0;
+                      }
+                    } else if (mdType === 'hdlr' && mdBody + 12 <= mdEnd) {
+                      trak.handler = readFourCC(view, mdBody + 8);
+                    } else if (mdType === 'minf') {
+                      parseBoxes(view, mdBody, mdEnd, (miType, _mis, miBody, miEnd) => {
+                        if (miType === 'stbl') {
+                          parseBoxes(view, miBody, miEnd, (sbType, _sbs, sbBody, sbEnd) => {
+                            if (sbType === 'stsd' && sbBody + 16 <= sbEnd) {
+                              const entryCount = view.getUint32(sbBody + 4, false);
+                              if (entryCount > 0) {
+                                trak.codec = readFourCC(view, sbBody + 12);
+                              }
+                            } else if (sbType === 'stss' && sbBody + 8 <= sbEnd) {
+                              trak.hasStss = true;
+                              trak.keyFrameCount = view.getUint32(sbBody + 4, false);
+                            } else if (sbType === 'stsz' && sbBody + 12 <= sbEnd) {
+                              trak.sampleCount = view.getUint32(sbBody + 8, false);
+                            } else if (sbType === 'stts' && sbBody + 8 <= sbEnd) {
+                              const entries = view.getUint32(sbBody + 4, false);
+                              let totalDelta = 0;
+                              let off = sbBody + 8;
+                              for (let i = 0; i < entries && off + 8 <= sbEnd; i++) {
+                                const sc = view.getUint32(off, false);
+                                const sd = view.getUint32(off + 4, false);
+                                totalDelta += sc * sd;
+                                off += 8;
+                              }
+                              if (mdhdTimescale > 0) {
+                                trak.sttsDurationSec = totalDelta / mdhdTimescale;
+                              }
+                            }
+                          });
+                        }
+                      });
+                    }
+                  });
+                }
+              });
+              tracks.push(trak);
+            }
+          });
+        }
+      });
+
+      const isFragmented = moofCount > 0;
+      lines.push(`真實容器: MP4 / ISOBMFF (major_brand=${ftypBrand})${isFragmented ? ' [分段式 fMP4]' : ' [標準單檔 MP4]'}`);
+      lines.push(`頂層結構: ${topBoxes.slice(0, 12).join(' -> ')}${topBoxes.length > 12 ? ` ... (共 ${topBoxes.length} 個)` : ''}`);
+      if (moovPos !== -1 && mdatPos !== -1) {
+        lines.push(`moov 位置: ${moovPos < mdatPos ? '檔頭 (fastStart 正常)' : '檔尾 (建議改為 fastStart)'} | moof 分段數: ${moofCount} | sidx 數: ${sidxCount}`);
+      } else {
+        lines.push(`moov 位置: ${moovPos === -1 ? '找不到!' : moovPos} | mdat 位置: ${mdatPos === -1 ? '找不到!' : mdatPos} | moof 分段數: ${moofCount} | sidx 數: ${sidxCount}`);
+      }
+
+      if (mvhdInfo) {
+        lines.push(`mvhd 總時長: ${mvhdInfo.seconds.toFixed(3)} 秒 (timescale=${mvhdInfo.timescale}, raw=${mvhdInfo.duration})`);
+      } else {
+        lines.push(`mvhd 總時長: 未找到`);
+      }
+
+      tracks.forEach((tr, idx) => {
+        const typeLabel = tr.handler === 'vide' ? '視訊' : (tr.handler === 'soun' ? '音訊' : tr.handler);
+        const durStr = tr.durationSec !== null ? `${tr.durationSec.toFixed(3)}s` : '無';
+        const sttsStr = tr.sttsDurationSec !== null ? `${tr.sttsDurationSec.toFixed(3)}s` : '無';
+        let kfStr = '';
+        if (tr.handler === 'vide') {
+          kfStr = tr.hasStss
+            ? ` | stss 關鍵影格: ${tr.keyFrameCount} 張`
+            : ` | stss: 無${isFragmented ? ' (fMP4)' : ''}`;
+        }
+        lines.push(`軌道 #${idx + 1} [${typeLabel}]: codec="${tr.codec}" | mdhd=${durStr} | stts=${sttsStr} | 樣本=${tr.sampleCount ?? '無'}${kfStr}`);
+      });
+
+      const alerts = [];
+      if (isFragmented && sidxCount === 0) alerts.push('偵測到 fMP4 且缺乏 sidx 索引（常見於 MediaRecorder 輸出），手機播放器容易鎖死時長或拖曳跳回 0:00。');
+      if (mvhdInfo && mvhdInfo.seconds === 0) alerts.push('mvhd 總時長為 0，播放器無法得知影片真實長度。');
+      const vTrack = tracks.find(t => t.handler === 'vide');
+      if (vTrack && vTrack.hasStss && vTrack.keyFrameCount <= 1 && (vTrack.durationSec || 0) > 2) {
+        alerts.push(`視訊軌 stss 關鍵影格只有 ${vTrack.keyFrameCount} 張！代表編碼器忽略了每秒關鍵影格請求，拖曳會必然跳回 0:00。`);
+      }
+      const aTrack = tracks.find(t => t.handler === 'soun');
+      if (aTrack && /opus/i.test(aTrack.codec)) {
+        alerts.push(`音訊軌編碼為 "${aTrack.codec}" (Opus-in-MP4)，部分 Android 相簿/系統播放器對 Opus 裝進 MP4 相容不良，建議後續改用標準 AAC (mp4a)。`);
+      }
+      if (alerts.length > 0) {
+        lines.push(`---`);
+        alerts.forEach(a => lines.push(`⚠ ${a}`));
+      } else {
+        lines.push(`---`);
+        lines.push(`✓ 檔頭結構看起來符合標準 MP4 (fastStart + 正常時長 + 關鍵影格索引)`);
+      }
+
+      return lines.join('\n');
+    }
+
+    function showDiagnosticText(text) {
+      state.lastDiagnosticText = text;
+      diagnosticOutput.textContent = text;
+      copyDiagnosticBtn.classList.remove('hidden');
+    }
+
+    inspectFileBtn.addEventListener('click', () => inspectFileInput.click());
+    inspectFileInput.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const buf = await file.arrayBuffer();
+        const report = inspectMediaArrayBuffer(buf, file.name, '使用者選取之已下載檔案');
+        showDiagnosticText(report);
+        showToast('已完成檔案檔頭體檢！', 'success');
+      } catch (err) {
+        showDiagnosticText(`體檢失敗: ${err.message}`);
+        showToast('體檢讀取失敗', 'error');
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    copyDiagnosticBtn.addEventListener('click', async () => {
+      if (!state.lastDiagnosticText) return;
+      try {
+        await navigator.clipboard.writeText(state.lastDiagnosticText);
+        showToast('已複製診斷報告，可直接貼回對話！', 'success');
+      } catch (err) {
+        showToast('複製失敗，請手動長按文字複製', 'warning');
+      }
+    });
+
+    // =========================================================================
+    // 5. 動態偵測實際輸出尺寸與 FPS 的 WebCodecs 支援度
+    // =========================================================================
+    async function detectEncodingCapabilities() {
+      if (typeof window.Mediabunny === 'undefined' && mediabunnyLoadPromise) {
+        try { await mediabunnyLoadPromise; } catch (e) {}
+      }
+      const hasMediabunny = typeof window.Mediabunny !== 'undefined';
+      const hasWebCodecs = typeof window.VideoEncoder !== 'undefined' && typeof window.VideoFrame !== 'undefined';
+      const dim = getTargetDimensions();
+      const fps = state.fps || 30;
+      const bitrate = getRecommendedVideoBitrate(dim.width, dim.height);
+
+      if (hasMediabunny && hasWebCodecs) {
+        try {
+          const avcCodec = await window.Mediabunny.getFirstEncodableVideoCodec(['avc'], {
+            width: dim.width,
+            height: dim.height,
+            frameRate: fps,
+            quality: new window.Mediabunny.Quality({ bitrate })
+          });
+          if (avcCodec) {
+            const audioCodec = await window.Mediabunny.getFirstEncodableAudioCodec(['aac', 'opus'], {
+              numberOfChannels: 2,
+              sampleRate: 48000,
+              quality: new window.Mediabunny.Quality({ bitrate: 128000 })
+            });
+            state.webCodecsAvailable = true;
+            engineHeaderBadge.innerHTML = `<i class="fa-solid fa-bolt mr-1.5 text-[10px]"></i> WebCodecs (${dim.width}x${dim.height}@${fps}・${audioCodec ? audioCodec.toUpperCase() : '無音訊'})`;
+            engineHeaderBadge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-indigo-50 text-brand-700 border border-indigo-200';
+            exportEngineTip.textContent = `目前輸出 ${dim.width}x${dim.height} @ ${fps}fps 支援 WebCodecs + Mediabunny 高速循序解碼（視訊: H.264 / 音訊: ${audioCodec ? audioCodec.toUpperCase() : '無'}）。`;
+            return;
+          }
+        } catch (err) {
+          console.warn('WebCodecs H.264 偵測警告:', err);
+        }
+      }
+
+      state.webCodecsAvailable = false;
+      engineHeaderBadge.innerHTML = '<i class="fa-solid fa-circle-info mr-1.5 text-[10px]"></i> WebCodecs 不支援此尺寸/環境';
+      engineHeaderBadge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200';
+      exportEngineTip.textContent = `目前瀏覽器在 ${dim.width}x${dim.height} 未回報支援 WebCodecs H.264（或 Mediabunny 未載入）。點擊匯出仍會先顯示詳細原因。`;
+    }
+
+    // Wake Lock
+    async function acquireWakeLock() {
+      try {
+        if ('wakeLock' in navigator) {
+          state.wakeLockSentinel = await navigator.wakeLock.request('screen');
+          wakeLockBadge.classList.remove('hidden');
+          state.wakeLockSentinel.addEventListener('release', () => {
+            wakeLockBadge.classList.add('hidden');
+          });
+        }
+      } catch (err) {
+        console.warn('Wake Lock request warning:', err);
+      }
+    }
+
+    async function releaseWakeLock() {
+      if (state.wakeLockSentinel !== null) {
+        try { await state.wakeLockSentinel.release(); } catch (e) {}
+        state.wakeLockSentinel = null;
+      }
+      wakeLockBadge.classList.add('hidden');
+    }
+
+    function drawWaveform(buffer) {
+      if (!buffer) return;
+      const width = waveformCanvas.width = waveformCanvas.clientWidth || 300;
+      const height = waveformCanvas.height = 20;
+      waveformCtx.clearRect(0, 0, width, height);
+
+      const data = buffer.getChannelData(0);
+      const step = Math.max(1, Math.ceil(data.length / width));
+      const amp = height / 2;
+
+      waveformCtx.fillStyle = '#6366f1';
+      for (let i = 0; i < width; i++) {
+        let min = 1.0;
+        let max = -1.0;
+        const base = i * step;
+        for (let j = 0; j < step; j++) {
+          const idx = base + j;
+          if (idx >= data.length) break;
+          const datum = data[idx];
+          if (datum < min) min = datum;
+          if (datum > max) max = datum;
+        }
+        if (min > max) continue;
+        waveformCtx.fillRect(i, (1 + min) * amp, 1, Math.max(1, (max - min) * amp));
+      }
+    }
+
+    // =========================================================================
+    // 6. Gemini AI 自動聽寫與 SRT 管理
+    // =========================================================================
+    const STORAGE_KEY = 'composite_gemini_api_key';
+    const savedApiKey = localStorage.getItem(STORAGE_KEY) || '';
+    geminiApiKeyInput.value = savedApiKey;
+    if (savedApiKey) {
+      aiTranscribeStatus.textContent = '金鑰已載入';
+      aiTranscribeStatus.className = 'font-medium text-emerald-600 break-all';
+    }
+
+    geminiApiKeyInput.addEventListener('input', (e) => {
+      const val = e.target.value.trim();
+      localStorage.setItem(STORAGE_KEY, val);
+      if (val) {
+        aiTranscribeStatus.textContent = '金鑰已儲存';
+        aiTranscribeStatus.className = 'font-medium text-emerald-600 break-all';
+      } else {
+        aiTranscribeStatus.textContent = '未填寫金鑰';
+        aiTranscribeStatus.className = 'font-medium text-slate-400 break-all';
+      }
+    });
+
+    toggleKeyVisibility.addEventListener('click', () => {
+      if (geminiApiKeyInput.type === 'password') {
+        geminiApiKeyInput.type = 'text';
+        toggleKeyVisibility.innerHTML = '<i class="fa-solid fa-eye-slash text-xs"></i>';
+      } else {
+        geminiApiKeyInput.type = 'password';
+        toggleKeyVisibility.innerHTML = '<i class="fa-solid fa-eye text-xs"></i>';
+      }
+    });
+
+    async function audioBufferToWavBase64(buffer, targetSampleRate = 16000) {
+      const numChannels = buffer.numberOfChannels;
+      const leftData = buffer.getChannelData(0);
+      const rightData = numChannels > 1 ? buffer.getChannelData(1) : null;
+      const ratio = buffer.sampleRate / targetSampleRate;
+      const newLength = Math.max(1, Math.round(leftData.length / ratio));
+      const samples = new Float32Array(newLength);
+
+      for (let i = 0; i < newLength; i++) {
+        const origIndex = Math.min(leftData.length - 1, Math.floor(i * ratio));
+        samples[i] = rightData
+          ? (leftData[origIndex] + rightData[origIndex]) * 0.5
+          : (leftData[origIndex] || 0);
+      }
+
+      const dataLength = samples.length * 2;
+      const bufferArray = new ArrayBuffer(44 + dataLength);
+      const view = new DataView(bufferArray);
+
+      const writeString = (v, offset, str) => {
+        for (let i = 0; i < str.length; i++) v.setUint8(offset + i, str.charCodeAt(i));
+      };
+
+      writeString(view, 0, 'RIFF');
+      view.setUint32(4, 36 + dataLength, true);
+      writeString(view, 8, 'WAVE');
+      writeString(view, 12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, targetSampleRate, true);
+      view.setUint32(28, targetSampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeString(view, 36, 'data');
+      view.setUint32(40, dataLength, true);
+
+      let offset = 44;
+      for (let i = 0; i < samples.length; i++) {
+        const s = Math.max(-1, Math.min(1, samples[i]));
+        view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+        offset += 2;
+      }
+
+      const blob = new Blob([bufferArray], { type: 'audio/wav' });
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result.substring(reader.result.indexOf(',') + 1));
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    async function getAvailableGeminiModels(apiKey) {
+      const excludedKeywords = ['embedding', 'imagen', 'tts', 'gemma', 'aqa', 'veo', 'learnlm', 'robotics'];
+      try {
+        const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`);
+        if (listRes.ok) {
+          const data = await listRes.json();
+          const validModels = (data.models || [])
+            .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
+            .map(m => m.name.replace(/^models\//, ''))
+            .filter(name => !excludedKeywords.some(kw => name.toLowerCase().includes(kw)));
+
+          if (validModels.length > 0) {
+            const prefs = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash-latest', 'gemini-1.5-flash'];
+            const sorted = [];
+            for (const p of prefs) {
+              const match = validModels.find(m => m === p || m.includes(p));
+              if (match && !sorted.includes(match)) sorted.push(match);
+            }
+            validModels.forEach(m => { if (!sorted.includes(m)) sorted.push(m); });
+            return sorted;
+          }
+        }
+      } catch (e) {
+        console.warn('動態模型查詢失敗，使用備援清單:', e);
+      }
+      return ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash-latest', 'gemini-1.5-flash'];
+    }
+
+    async function performGeminiSpeechToSrt(apiKey, audioBuffer) {
+      aiTranscribeStatus.textContent = '正在壓縮音訊至 16kHz 單聲道...';
+      aiTranscribeStatus.className = 'font-medium text-brand-600 animate-pulse break-all';
+
+      const base64Wav = await audioBufferToWavBase64(audioBuffer, 16000);
+      const approxMb = (base64Wav.length * 0.75) / (1024 * 1024);
+      if (approxMb > 18.5) {
+        throw new Error(`音訊大小約 ${approxMb.toFixed(1)} MB，已超過 Gemini API 單次上傳限制（約 20MB）。請先裁切音軌區間至 8 分鐘內再試！`);
+      }
+
+      aiTranscribeStatus.textContent = '正在探測可用 AI 模型...';
+      const availableModels = await getAvailableGeminiModels(apiKey);
+
+      aiTranscribeStatus.textContent = 'Gemini AI 正在聽寫語音並生成時間軸...';
+      let lastError = null;
+
+      for (const model of availableModels) {
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+          const prompt = '請準確聽寫此音訊內容，並轉換為標準 SRT 字幕格式（每段包含序號、時間軸 00:00:00,000 --> 00:00:00,000，以及繁體中文內容）。請依據語意自然斷句，每一句長度適中（不超過 15 個字）。重要：請只輸出純 SRT 文本，嚴禁包含 markdown 標籤、開頭引言或多餘註釋。';
+
+          const payload = {
+            contents: [{
+              parts: [
+                { text: prompt },
+                { inline_data: { mime_type: 'audio/wav', data: base64Wav } }
+              ]
+            }]
+          };
+
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+
+          if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            throw new Error(errData.error?.message || `HTTP 錯誤 ${res.status}`);
+          }
+
+          const data = await res.json();
+          const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!rawText) throw new Error('AI 未返回有效字幕內容');
+
+          return rawText.replaceAll('```srt', '').replaceAll('```', '').trim();
+        } catch (e) {
+          lastError = e;
+          console.warn(`模型 ${model} 呼叫失敗，嘗試下一個備援模型...`, e);
+        }
+      }
+      throw lastError || new Error('所有可用模型皆呼叫失敗');
+    }
+
+    async function runAiTranscription() {
+      const apiKey = geminiApiKeyInput.value.trim();
+      if (!apiKey) {
+        showToast('請先填入 Gemini API Key 才能執行 AI 自動聽寫！', 'warning');
+        return;
+      }
+
+      let targetBuffer = null;
+      let targetLabel = '';
+      const choice = aiSourceSelect.value;
+
+      if (choice === 'main') {
+        targetBuffer = state.mainAudioBuffer;
+        targetLabel = '主影片原聲';
+      } else if (choice === 'audio') {
+        targetBuffer = state.audioBuffer;
+        targetLabel = '新聲音音軌';
+      } else {
+        if (state.mainAudioBuffer) {
+          targetBuffer = state.mainAudioBuffer;
+          targetLabel = '主影片原聲';
+        } else if (state.audioBuffer) {
+          targetBuffer = state.audioBuffer;
+          targetLabel = '新聲音音軌';
+        }
+      }
+
+      if (!targetBuffer) {
+        showToast(`找不到可供聽寫的「${targetLabel || '音訊'}」，請先載入含聲音的檔案！`, 'warning');
+        return;
+      }
+
+      if (state.isTranscribing) return;
+      state.isTranscribing = true;
+      triggerAiTranscriptionBtn.disabled = true;
+
+      try {
+        showToast(`正在使用「${targetLabel}」進行 AI 語音聽寫...`, 'info');
+        const srtResult = await performGeminiSpeechToSrt(apiKey, targetBuffer);
+
+        state.originalAiSrt = srtResult;
+        restoreAiSrtBtn.classList.remove('hidden');
+
+        subtitleInput.value = srtResult;
+        parseSubtitlesFromRaw(srtResult, true);
+
+        aiTranscribeStatus.textContent = `AI 聽寫完成 (${targetLabel})`;
+        aiTranscribeStatus.className = 'font-medium text-emerald-600 break-all';
+        showToast('AI 聽寫成功！已套用字幕並定位至第一句', 'success');
+      } catch (err) {
+        console.error('Gemini AI 聽寫錯誤:', err);
+        aiTranscribeStatus.textContent = '聽寫失敗: ' + (err.message || 'API 錯誤');
+        aiTranscribeStatus.className = 'font-medium text-rose-500 break-all';
+        showToast(`AI 聽寫失敗: ${err.message}`, 'error');
+      } finally {
+        state.isTranscribing = false;
+        triggerAiTranscriptionBtn.disabled = false;
+      }
+    }
+
+    triggerAiTranscriptionBtn.addEventListener('click', runAiTranscription);
+
+    restoreAiSrtBtn.addEventListener('click', () => {
+      if (!state.originalAiSrt) {
+        showToast('無可還原之 AI 原始文字檔', 'info');
+        return;
+      }
+      subtitleInput.value = state.originalAiSrt;
+      parseSubtitlesFromRaw(state.originalAiSrt, true);
+      showToast('已成功還原為 AI 原始聽寫字幕！', 'success');
+    });
+
+    exportSrtBtn.addEventListener('click', () => {
+      if (!state.subtitles || state.subtitles.length === 0) {
+        showToast('目前沒有可匯出的字幕內容', 'warning');
+        return;
+      }
+      const srtBody = state.subtitles.map((sub, idx) => (
+        `${idx + 1}\n${formatSrtTimestamp(sub.start)} --> ${formatSrtTimestamp(sub.end)}\n${sub.text}`
+      )).join('\n\n') + '\n';
+
+      const blob = new Blob([srtBody], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `subtitles_${Date.now()}.srt`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => safeRevokeUrl(url), 1000);
+      showToast('已匯出標準 .srt 字幕檔', 'success');
+    });
+
+    // =========================================================================
+    // 7. SRT 解析與 Canvas 自動折行繪製引擎
+    // =========================================================================
+    function convertTimeToSeconds(tStr) {
+      if (!tStr) return 0;
+      const s = tStr.trim().replace(',', '.');
+      const parts = s.split(':');
+
+      if (parts.length === 4) {
+        return parseFloat(parts[0]) * 3600 + parseFloat(parts[1]) * 60 + parseFloat(parts[2]) + (parseFloat(parts[3]) / 1000);
+      } else if (parts.length === 3) {
+        if (/^\d{3}$/.test(parts[2])) {
+          return parseFloat(parts[0]) * 60 + parseFloat(parts[1]) + (parseFloat(parts[2]) / 1000);
+        }
+        return parseFloat(parts[0]) * 3600 + parseFloat(parts[1]) * 60 + parseFloat(parts[2]);
+      } else if (parts.length === 2) {
+        if (/^\d{3}$/.test(parts[1])) {
+          return parseFloat(parts[0]) + (parseFloat(parts[1]) / 1000);
+        }
+        return parseFloat(parts[0]) * 60 + parseFloat(parts[1]);
+      }
+      return parseFloat(s) || 0;
+    }
+
+    function parseSubtitlesFromRaw(text, autoSeekToFirst = false) {
+      if (!text || !text.trim()) {
+        state.subtitles = [];
+        subtitleCountText.textContent = '已解析: 0 句字幕';
+        renderCurrentFrame(state.currentTime);
+        return;
+      }
+
+      const normalized = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
+
+      if (normalized.includes('-->')) {
+        const lines = normalized.split('\n').map(l => l.trim());
+        const items = [];
+        let currentSub = null;
+
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i];
+          if (!line) continue;
+
+          if (line.includes('-->')) {
+            if (currentSub && currentSub.text && currentSub.end > currentSub.start) {
+              items.push(currentSub);
+            }
+            const parts = line.split('-->');
+            if (parts.length === 2) {
+              currentSub = {
+                start: convertTimeToSeconds(parts[0]),
+                end: convertTimeToSeconds(parts[1]),
+                text: ''
+              };
+            }
+          } else if (currentSub) {
+            if (!/^\d+$/.test(line)) {
+              const cleanLine = line.replace(/<[^>]*>/g, '').trim();
+              if (cleanLine) {
+                currentSub.text = currentSub.text ? `${currentSub.text}\n${cleanLine}` : cleanLine;
+              }
+            }
+          }
+        }
+
+        if (currentSub && currentSub.text && currentSub.end > currentSub.start) {
+          items.push(currentSub);
+        }
+
+        if (items.length > 0) {
+          state.subtitles = items;
+          subtitleCountText.textContent = `已解析: ${items.length} 句字幕 (SRT 精準時間軸)`;
+
+          if (autoSeekToFirst) {
+            const firstTime = Math.max(0, state.subtitles[0].start + 0.05);
+            state.currentTime = firstTime;
+            timelineSlider.value = firstTime;
+            currentTimeDisplay.textContent = formatTime(firstTime);
+          }
+
+          renderCurrentFrame(state.currentTime);
+          return;
+        }
+      }
+
+      const rawLines = normalized.split('\n').map(l => l.trim()).filter(Boolean);
+      const cleanLines = rawLines.filter(l => !/^\d+$/.test(l) && !l.includes('-->'));
+      const items = [];
+      if (cleanLines.length > 0) {
+        const total = state.totalDuration > 0 ? state.totalDuration : 15;
+        const durationPerLine = total / cleanLines.length;
+        cleanLines.forEach((line, idx) => {
+          items.push({
+            start: Math.round(idx * durationPerLine * 10) / 10,
+            end: Math.round((idx + 1) * durationPerLine * 10) / 10,
+            text: line
+          });
+        });
+      }
+
+      state.subtitles = items;
+      subtitleCountText.textContent = `已解析: ${items.length} 句字幕 (純文案均勻分配)`;
+
+      if (autoSeekToFirst && state.subtitles.length > 0) {
+        const firstTime = Math.max(0, state.subtitles[0].start + 0.05);
+        state.currentTime = firstTime;
+        timelineSlider.value = firstTime;
+        currentTimeDisplay.textContent = formatTime(firstTime);
+      }
+
+      renderCurrentFrame(state.currentTime);
+    }
+
+    subtitleInput.addEventListener('input', (e) => parseSubtitlesFromRaw(e.target.value, false));
+    subtitleInput.addEventListener('dragover', (e) => e.preventDefault());
+    subtitleInput.addEventListener('drop', async (e) => {
+      e.preventDefault();
+      const file = e.dataTransfer.files[0];
+      if (file) {
+        const text = await file.text();
+        subtitleInput.value = text;
+        parseSubtitlesFromRaw(text, true);
+        showToast(`已匯入字幕檔: ${file.name}`, 'success');
+      }
+    });
+
+    uploadSrtBtn.addEventListener('click', () => srtFileInput.click());
+    srtFileInput.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        const text = await file.text();
+        subtitleInput.value = text;
+        parseSubtitlesFromRaw(text, true);
+        showToast(`已匯入字幕檔: ${file.name}`, 'success');
+      }
+      e.target.value = '';
+    });
+
+    clearSrtBtn.addEventListener('click', () => {
+      subtitleInput.value = '';
+      parseSubtitlesFromRaw('', false);
+      showToast('已清空字幕', 'info');
+    });
+
+    subtitleToggle.addEventListener('change', (e) => {
+      state.subtitlesEnabled = e.target.checked;
+      subtitleControlsBody.classList.toggle('opacity-40', !state.subtitlesEnabled);
+      renderCurrentFrame(state.currentTime);
+    });
+
+    subFontSizeSlider.addEventListener('input', (e) => {
+      state.subFontSize = parseInt(e.target.value, 10);
+      subFontSizeLabel.textContent = `${state.subFontSize}px`;
+      renderCurrentFrame(state.currentTime);
+    });
+
+    subPositionSelect.addEventListener('change', (e) => {
+      state.subPosition = e.target.value;
+      renderCurrentFrame(state.currentTime);
+    });
+
+    subColorSelect.addEventListener('change', (e) => {
+      state.subColor = e.target.value;
+      renderCurrentFrame(state.currentTime);
+    });
+
+    function wrapTextLines(ctx, text, maxWidth) {
+      const result = [];
+      const paragraphs = text.split('\n');
+
+      for (const para of paragraphs) {
+        if (!para) continue;
+        if (ctx.measureText(para).width <= maxWidth) {
+          result.push(para);
+          continue;
+        }
+
+        const tokens = para.match(/[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]|[^\s\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]+|\s+/g) || [para];
+        let currentLine = '';
+
+        for (const token of tokens) {
+          const candidate = currentLine + token;
+          if (ctx.measureText(candidate).width <= maxWidth) {
+            currentLine = candidate;
+          } else {
+            if (currentLine.trim()) result.push(currentLine.trim());
+            if (ctx.measureText(token).width > maxWidth) {
+              let subChunk = '';
+              for (const ch of token) {
+                if (ctx.measureText(subChunk + ch).width > maxWidth && subChunk) {
+                  result.push(subChunk);
+                  subChunk = ch;
+                } else {
+                  subChunk += ch;
+                }
+              }
+              currentLine = subChunk;
+            } else {
+              currentLine = token.trimStart();
+            }
+          }
+        }
+        if (currentLine.trim()) result.push(currentLine.trim());
+      }
+      return result;
+    }
+
+    function drawSubtitles(ctx, time, targetW, targetH) {
+      if (!state.subtitlesEnabled || !state.subtitles || state.subtitles.length === 0) return;
+      const currentSub = state.subtitles.find(s => time >= s.start && time <= s.end);
+      if (!currentSub) return;
+
+      const scaleFactor = Math.min(targetW, targetH) / 720;
+      const fontSize = Math.max(14, Math.round(state.subFontSize * scaleFactor));
+
+      ctx.font = `bold ${fontSize}px system-ui, -apple-system, sans-serif, "PingFang TC", "Microsoft JhengHei"`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      const maxWidth = targetW * 0.88;
+      const lines = wrapTextLines(ctx, currentSub.text, maxWidth);
+      if (lines.length === 0) return;
+
+      const lineHeight = fontSize * 1.35;
+      let startY;
+      if (state.subPosition === 'top') {
+        startY = targetH * 0.09 + fontSize / 2;
+      } else if (state.subPosition === 'center') {
+        startY = (targetH - ((lines.length - 1) * lineHeight)) / 2;
+      } else {
+        startY = targetH - (targetH * 0.09) - ((lines.length - 1) * lineHeight);
+      }
+
+      const strokeColor = state.subColor === '#000000' ? '#ffffff' : '#000000';
+      ctx.strokeStyle = strokeColor;
+      ctx.lineWidth = Math.max(3, fontSize * 0.16);
+      ctx.lineJoin = 'round';
+      ctx.miterLimit = 2;
+      ctx.fillStyle = state.subColor;
+
+      lines.forEach((line, idx) => {
+        const y = startY + (idx * lineHeight);
+        ctx.strokeText(line, targetW / 2, y);
+        ctx.fillText(line, targetW / 2, y);
+      });
+    }
+
+    // =========================================================================
+    // 8. 音軌區間裁切與試聽
+    // =========================================================================
+    function sliceAudioBuffer(origBuffer, startSec, endSec) {
+      if (!origBuffer) return null;
+      const sampleRate = origBuffer.sampleRate;
+      const channels = origBuffer.numberOfChannels;
+
+      const startOffset = Math.max(0, Math.floor(startSec * sampleRate));
+      const endOffset = Math.min(origBuffer.length, Math.floor(endSec * sampleRate));
+      const frameCount = Math.max(1, endOffset - startOffset);
+
+      const ctx = getAudioContext();
+      const sliced = ctx.createBuffer(channels, frameCount, sampleRate);
+
+      for (let ch = 0; ch < channels; ch++) {
+        const origData = origBuffer.getChannelData(ch);
+        sliced.copyToChannel(origData.subarray(startOffset, startOffset + frameCount), ch);
+      }
+      return sliced;
+    }
+
+    function updateAudioRangeSlice() {
+      const startMin = parseInt(audioStartMin.value, 10) || 0;
+      const startSec = parseFloat(audioStartSec.value) || 0;
+      const endMin = parseInt(audioEndMin.value, 10) || 0;
+      const endSec = parseFloat(audioEndSec.value) || 0;
+
+      const totalStart = Math.max(0, startMin * 60 + startSec);
+      const rawEnd = Math.max(0, endMin * 60 + endSec);
+      const totalEnd = state.rawAudioBuffer ? Math.min(state.rawAudioBuffer.duration, rawEnd) : rawEnd;
+
+      if (totalEnd <= totalStart && state.rawAudioBuffer) {
+        audioRangeDuration.textContent = '結束需大於開始';
+        audioRangeDuration.className = 'font-mono font-semibold text-rose-500';
+        return;
+      }
+
+      state.audioStartSecTotal = totalStart;
+      state.audioEndSecTotal = totalEnd;
+      const rangeLen = Math.max(0, totalEnd - totalStart);
+      audioRangeDuration.textContent = `區間: ${formatTime(rangeLen)}`;
+      audioRangeDuration.className = 'font-mono font-semibold text-brand-600';
+
+      if (state.rawAudioBuffer && rangeLen > 0) {
+        state.audioBuffer = sliceAudioBuffer(state.rawAudioBuffer, totalStart, totalEnd);
+        state.audioDuration = state.audioBuffer.duration;
+        drawWaveform(state.audioBuffer);
+        recalculateTotalDuration();
+      }
+    }
+
+    [audioStartMin, audioStartSec, audioEndMin, audioEndSec].forEach(el => {
+      el.addEventListener('input', updateAudioRangeSlice);
+    });
+
+    testAudioBtn.addEventListener('click', () => {
+      const ctx = getAudioContext();
+      if (testAudioSource) {
+        try { testAudioSource.stop(); testAudioSource.disconnect(); } catch (e) {}
+        testAudioSource = null;
+        testAudioBtn.innerHTML = '<i class="fa-solid fa-volume-high mr-0.5"></i> 試聽區間';
+        return;
+      }
+      if (!state.audioBuffer) return;
+
+      testAudioSource = ctx.createBufferSource();
+      testAudioSource.buffer = state.audioBuffer;
+      const gain = ctx.createGain();
+      gain.gain.value = state.audioVolume;
+      testAudioSource.connect(gain);
+      gain.connect(ctx.destination);
+      testAudioSource.start();
+      testAudioBtn.innerHTML = '<i class="fa-solid fa-square text-rose-500 mr-0.5"></i> 停止試聽';
+
+      testAudioSource.onended = () => {
+        testAudioBtn.innerHTML = '<i class="fa-solid fa-volume-high mr-0.5"></i> 試聽區間';
+        testAudioSource = null;
+      };
+    });
+
+    // =========================================================================
+    // 9. 媒體檔案載入
+    // =========================================================================
+    mainFileInput.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const isImg = file.type.startsWith('image/');
+      const isVid = file.type.startsWith('video/');
+
+      if (!isImg && !isVid) {
+        showToast('請上傳合法的影片或圖片檔案', 'error');
+        return;
+      }
+
+      stopPreviewPlayback();
+      safeRevokeUrl(state.mainObjectUrl);
+      state.mainObjectUrl = URL.createObjectURL(file);
+      state.mainFile = file;
+      state.mainType = isImg ? 'image' : 'video';
+      state.mainAudioBuffer = null;
+      mainFileName.textContent = file.name;
+
+      if (isImg) {
+        mainTypeBadge.textContent = '圖片';
+        mainTypeBadge.className = 'px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-amber-100 text-amber-700';
+        mainAudioGroup.classList.add('opacity-40', 'pointer-events-none');
+        mainAudioToggle.checked = false;
+        state.mainAudioEnabled = false;
+
+        workerMainImage.src = state.mainObjectUrl;
+        await new Promise((resolve, reject) => {
+          workerMainImage.onload = () => {
+            let nw = workerMainImage.naturalWidth || 1280;
+            let nh = workerMainImage.naturalHeight || 720;
+
+            let maxW = 1920, maxH = 1080;
+            if (nh > nw) { maxW = 1080; maxH = 1920; }
+            else if (nw === nh) { maxW = 1080; maxH = 1080; }
+
+            const scale = Math.min(1, maxW / nw, maxH / nh);
+            nw = Math.round(nw * scale);
+            nh = Math.round(nh * scale);
+
+            state.mainWidth = Math.max(2, nw - (nw % 2));
+            state.mainHeight = Math.max(2, nh - (nh % 2));
+            state.mainDuration = 10;
+            resolve();
+          };
+          workerMainImage.onerror = () => reject(new Error('圖片載入失敗'));
+        }).catch(() => {
+          showToast('圖片解碼失敗，請換一張圖片', 'error');
+          return;
+        });
+
+        mainMediaMeta.textContent = `照片原比例 (限1080p): ${state.mainWidth}x${state.mainHeight}`;
+        mediaSecurityNote.innerHTML = '<i class="fa-solid fa-circle-check mr-1"></i> 已啟用離屏底圖快取加速';
+        if (state.durationMode === 'main') {
+          state.durationMode = 'audio';
+          durationModeSelect.value = 'audio';
+        }
+      } else {
+        mainTypeBadge.textContent = '影片';
+        mainTypeBadge.className = 'px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-brand-100 text-brand-700';
+        mainAudioGroup.classList.remove('opacity-40', 'pointer-events-none');
+        mainAudioToggle.checked = true;
+        state.mainAudioEnabled = true;
+
+        workerMainVideo.src = state.mainObjectUrl;
+        workerMainVideo.muted = true;
+        workerMainVideo.loop = false;
+
+        try {
+          await new Promise((resolve, reject) => {
+            workerMainVideo.onloadedmetadata = () => {
+              const vw = workerMainVideo.videoWidth || 1280;
+              const vh = workerMainVideo.videoHeight || 720;
+              state.mainWidth = Math.max(2, vw - (vw % 2));
+              state.mainHeight = Math.max(2, vh - (vh % 2));
+              state.mainDuration = workerMainVideo.duration || 10;
+              resolve();
+            };
+            workerMainVideo.onerror = () => reject(new Error('瀏覽器無法解碼此影片格式'));
+          });
+        } catch (vidErr) {
+          showToast(vidErr.message, 'error');
+          return;
+        }
+
+        await seekVideoTo(workerMainVideo, 0.001);
+
+        try {
+          const vBuffer = await file.arrayBuffer();
+          const actx = getAudioContext();
+          await actx.resume();
+          state.mainAudioBuffer = await actx.decodeAudioData(vBuffer.slice(0));
+          mediaSecurityNote.innerHTML = '<i class="fa-solid fa-circle-check mr-1"></i> 已提取原聲 (支援高速循序解碼)';
+        } catch (vAudioErr) {
+          console.warn('主影片無音軌或音訊格式不支援:', vAudioErr);
+          state.mainAudioBuffer = null;
+          mediaSecurityNote.innerHTML = '<i class="fa-solid fa-circle-check mr-1"></i> 主影片無原聲音軌或已載入完成';
+        }
+
+        mainMediaMeta.textContent = `影片原像素: ${state.mainWidth}x${state.mainHeight} | 時長: ${formatTime(state.mainDuration)}`;
+        if (state.durationMode === 'audio' && !state.audioBuffer) {
+          state.durationMode = 'main';
+          durationModeSelect.value = 'main';
+        }
+      }
+
+      mainEmptyState.classList.add('hidden');
+      mainSelectedInfo.classList.remove('hidden');
+      overlayPlayBtn.classList.remove('hidden');
+
+      recalculateTotalDuration();
+      setupCanvasResolution();
+      renderCurrentFrame(0);
+      detectEncodingCapabilities();
+      showToast(`主畫面已載入 (${state.mainWidth}x${state.mainHeight})`, 'success');
+    });
+
+    audioFileInput.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const isAudio = file.type.startsWith('audio/');
+      const isVideo = file.type.startsWith('video/');
+
+      if (!isAudio && !isVideo) {
+        showToast('請上傳音訊檔 (MP3, WAV, M4A) 或影片檔 (MP4)', 'error');
+        return;
+      }
+
+      audioFileName.textContent = file.name;
+      if (isVideo) {
+        audioTypeBadge.textContent = '影片音軌';
+        audioTypeBadge.className = 'px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-pink-100 text-pink-700';
+      } else {
+        audioTypeBadge.textContent = '音訊檔';
+        audioTypeBadge.className = 'px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-purple-100 text-purple-700';
+      }
+
+      showToast('正在解析音軌至 PCM 記憶體...', 'info');
+
+      try {
+        const rawBuffer = await file.arrayBuffer();
+        const ctx = getAudioContext();
+        await ctx.resume();
+
+        const decodedBuffer = await ctx.decodeAudioData(rawBuffer.slice(0));
+        state.rawAudioBuffer = decodedBuffer;
+
+        audioStartMin.value = 0;
+        audioStartSec.value = 0;
+        const endTenths = Math.round(decodedBuffer.duration * 10) / 10;
+        const endM = Math.floor(endTenths / 60);
+        const endS = Math.round((endTenths - endM * 60) * 10) / 10;
+        audioEndMin.value = endM;
+        audioEndSec.value = endS;
+
+        updateAudioRangeSlice();
+
+        audioMediaMeta.textContent = `原始時長: ${formatTime(decodedBuffer.duration)}`;
+        audioEmptyState.classList.add('hidden');
+        audioSelectedInfo.classList.remove('hidden');
+        audioStatusText.textContent = `已解析全時長 (${decodedBuffer.sampleRate}Hz / ${decodedBuffer.numberOfChannels}聲道)`;
+        testAudioBtn.classList.remove('hidden');
+        overlayPlayBtn.classList.remove('hidden');
+
+        recalculateTotalDuration();
+        showToast(`音訊解析成功！全曲長度: ${formatTime(decodedBuffer.duration)}`, 'success');
+      } catch (err) {
+        console.error('音訊解碼失敗:', err);
+        showToast('音訊解碼失敗。若為特殊編碼影片，建議先轉為標準 MP3 或 M4A 再載入！', 'warning');
+      }
+    });
+
+    // =========================================================================
+    // 10. 時長、解析度、FPS 與音量控制
+    // =========================================================================
+    function recalculateTotalDuration() {
+      const mode = durationModeSelect.value;
+      if (mode === 'main') {
+        state.totalDuration = state.mainDuration || (state.audioDuration || 15);
+      } else if (mode === 'audio') {
+        state.totalDuration = state.audioDuration || (state.mainDuration || 15);
+      } else {
+        state.totalDuration = Math.max(0.5, Math.min(600, parseFloat(customDurationInput.value) || 15));
+      }
+
+      totalTimeDisplay.textContent = formatTime(state.totalDuration);
+      timelineSlider.max = state.totalDuration;
+
+      if (subtitleInput.value.trim() && state.subtitles.length === 0) {
+        parseSubtitlesFromRaw(subtitleInput.value, false);
+      }
+    }
+
+    durationModeSelect.addEventListener('change', (e) => {
+      state.durationMode = e.target.value;
+      customDurationBox.classList.toggle('hidden', state.durationMode !== 'custom');
+      recalculateTotalDuration();
+    });
+
+    customDurationInput.addEventListener('input', recalculateTotalDuration);
+
+    fpsSelect.addEventListener('change', (e) => {
+      state.fps = parseInt(e.target.value, 10) || 30;
+      detectEncodingCapabilities();
+    });
+
+    function getTargetDimensions() {
+      const res = resolutionSelect.value;
+      let w = 1280, h = 720;
+
+      if (res === 'original') {
+        w = state.mainWidth || 1280;
+        h = state.mainHeight || 720;
+      } else if (res === '720p') {
+        w = 1280; h = 720;
+      } else if (res === '1080p') {
+        w = 1920; h = 1080;
+      } else if (res === 'portrait') {
+        w = 720; h = 1280;
+      } else if (res === 'square') {
+        w = 720; h = 720;
+      }
+
+      w = Math.max(2, w - (w % 2));
+      h = Math.max(2, h - (h % 2));
+      return { width: w, height: h };
+    }
+
+    function getRecommendedVideoBitrate(width, height) {
+      const pixels = width * height;
+      return Math.min(16000000, Math.max(2500000, Math.round(pixels * 4.0)));
+    }
+
+    function setupCanvasResolution() {
+      const dim = getTargetDimensions();
+      previewCanvas.width = dim.width;
+      previewCanvas.height = dim.height;
+      if (state.mainType) {
+        previewPlaceholder.classList.add('hidden');
+      }
+    }
+
+    resolutionSelect.addEventListener('change', () => {
+      setupCanvasResolution();
+      renderCurrentFrame(state.currentTime);
+      detectEncodingCapabilities();
+    });
+
+    mainAudioToggle.addEventListener('change', (e) => {
+      state.mainAudioEnabled = e.target.checked;
+      if (previewMainGain) {
+        previewMainGain.gain.value = state.mainAudioEnabled ? state.mainVolume : 0;
+      }
+    });
+
+    mainVolumeSlider.addEventListener('input', (e) => {
+      state.mainVolume = parseInt(e.target.value, 10) / 100;
+      mainVolumeLabel.textContent = `${e.target.value}%`;
+      if (previewMainGain && state.mainAudioEnabled) {
+        previewMainGain.gain.value = state.mainVolume;
+      }
+    });
+
+    audioVolumeSlider.addEventListener('input', (e) => {
+      state.audioVolume = parseInt(e.target.value, 10) / 100;
+      audioVolumeLabel.textContent = `${e.target.value}%`;
+      if (previewAudioGain) {
+        previewAudioGain.gain.value = state.audioVolume;
+      }
+    });
+
+    audioOffsetInput.addEventListener('input', (e) => {
+      state.audioOffset = parseFloat(e.target.value) || 0;
+    });
+
+    // =========================================================================
+    // 11. 畫面渲染與即時預覽控制
+    // =========================================================================
+    function drawFitMedia(ctx, targetW, targetH, sourceElement, aspectW, aspectH) {
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, targetW, targetH);
+
+      if (!sourceElement || !aspectW || !aspectH) return;
+
+      const scale = Math.min(targetW / aspectW, targetH / aspectH);
+      const drawW = Math.round(aspectW * scale);
+      const drawH = Math.round(aspectH * scale);
+      const dx = Math.round((targetW - drawW) / 2);
+      const dy = Math.round((targetH - drawH) / 2);
+
+      ctx.drawImage(sourceElement, dx, dy, drawW, drawH);
+    }
+
+    function seekVideoTo(videoEl, targetSec, timeoutMs = 3000) {
+      return new Promise((resolve) => {
+        const dur = Number.isFinite(videoEl.duration) && videoEl.duration > 0 ? videoEl.duration : 0;
+        const clamped = dur > 0 ? Math.min(Math.max(0, targetSec), Math.max(0, dur - 0.001)) : Math.max(0, targetSec);
+
+        if (videoEl.readyState >= 2 && Math.abs(videoEl.currentTime - clamped) < 0.004) {
+          resolve();
+          return;
+        }
+
+        let settled = false;
+        const done = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          videoEl.removeEventListener('seeked', done);
+          resolve();
+        };
+
+        const timer = setTimeout(done, timeoutMs);
+        videoEl.addEventListener('seeked', done, { once: true });
+        try {
+          videoEl.currentTime = clamped;
+        } catch (err) {
+          done();
+        }
+      });
+    }
+
+    function renderCurrentFrame(time) {
+      const dim = getTargetDimensions();
+      if (previewCanvas.width !== dim.width || previewCanvas.height !== dim.height) {
+        previewCanvas.width = dim.width;
+        previewCanvas.height = dim.height;
+      }
+
+      if (state.mainType === 'image') {
+        drawFitMedia(previewCtx, dim.width, dim.height, workerMainImage, state.mainWidth, state.mainHeight);
+      } else if (state.mainType === 'video') {
+        if (state.mainDuration > 0 && state.isPlaying) {
+          const videoTime = time % state.mainDuration;
+          if (Math.abs(workerMainVideo.currentTime - videoTime) > 0.35) {
+            workerMainVideo.currentTime = videoTime;
+          }
+        }
+        drawFitMedia(previewCtx, dim.width, dim.height, workerMainVideo, state.mainWidth, state.mainHeight);
+      } else {
+        previewCtx.fillStyle = '#0f172a';
+        previewCtx.fillRect(0, 0, dim.width, dim.height);
+      }
+
+      drawSubtitles(previewCtx, time, dim.width, dim.height);
+    }
+
+    function startPreviewPlayback(startTime = 0) {
+      if (!state.mainType && !state.audioBuffer) {
+        showToast('請先載入主畫面或音訊檔案', 'warning');
+        return;
+      }
+
+      const ctx = getAudioContext();
+      stopPreviewAudio();
+
+      if (startTime >= state.totalDuration || startTime < 0) startTime = 0;
+
+      state.isPlaying = true;
+      state.currentTime = startTime;
+      previewStartTimestamp = performance.now() - (startTime * 1000);
+
+      if (state.mainType === 'video' && state.mainAudioEnabled && state.mainAudioBuffer) {
+        previewMainAudioSource = ctx.createBufferSource();
+        previewMainAudioSource.buffer = state.mainAudioBuffer;
+        previewMainAudioSource.loop = true;
+
+        previewMainGain = ctx.createGain();
+        previewMainGain.gain.value = state.mainVolume;
+        previewMainAudioSource.connect(previewMainGain);
+        previewMainGain.connect(ctx.destination);
+
+        try {
+          previewMainAudioSource.start(0, startTime % state.mainAudioBuffer.duration);
+        } catch (e) {}
+      }
+
+      if (state.audioBuffer) {
+        previewAudioSource = ctx.createBufferSource();
+        previewAudioSource.buffer = state.audioBuffer;
+        previewAudioSource.loop = true;
+
+        previewAudioGain = ctx.createGain();
+        previewAudioGain.gain.value = state.audioVolume;
+        previewAudioSource.connect(previewAudioGain);
+        previewAudioGain.connect(ctx.destination);
+
+        const bufDur = state.audioBuffer.duration;
+        const effectiveTime = startTime - state.audioOffset;
+
+        try {
+          if (effectiveTime >= 0) {
+            previewAudioSource.start(0, effectiveTime % bufDur);
+          } else {
+            previewAudioSource.start(ctx.currentTime + Math.abs(effectiveTime), 0);
+          }
+        } catch (e) {}
+      }
+
+      if (state.mainType === 'video') {
+        workerMainVideo.muted = true;
+        workerMainVideo.loop = true;
+        if (state.mainDuration > 0) {
+          workerMainVideo.currentTime = startTime % state.mainDuration;
+        }
+        workerMainVideo.play().catch(() => {});
+      }
+
+      playPauseBtn.innerHTML = '<i class="fa-solid fa-pause text-xs"></i>';
+      overlayPlayBtn.classList.add('hidden');
+      previewStatusBadge.textContent = '播放中';
+      previewStatusBadge.className = 'text-[10px] bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded font-mono';
+
+      if (state.animFrameId) cancelAnimationFrame(state.animFrameId);
+
+      function loop() {
+        if (!state.isPlaying) return;
+        const elapsed = (performance.now() - previewStartTimestamp) / 1000;
+        state.currentTime = elapsed;
+
+        if (state.currentTime >= state.totalDuration) {
+          stopPreviewPlayback();
+          return;
+        }
+
+        timelineSlider.value = state.currentTime;
+        currentTimeDisplay.textContent = formatTime(state.currentTime);
+        renderCurrentFrame(state.currentTime);
+        state.animFrameId = requestAnimationFrame(loop);
+      }
+
+      state.animFrameId = requestAnimationFrame(loop);
+    }
+
+    function pausePreviewPlayback() {
+      state.isPlaying = false;
+      if (state.animFrameId) cancelAnimationFrame(state.animFrameId);
+      stopPreviewAudio();
+      if (state.mainType === 'video') workerMainVideo.pause();
+
+      playPauseBtn.innerHTML = '<i class="fa-solid fa-play text-xs"></i>';
+      if (state.mainType || state.audioBuffer) overlayPlayBtn.classList.remove('hidden');
+      previewStatusBadge.textContent = '已暫停';
+      previewStatusBadge.className = 'text-[10px] bg-amber-100 text-amber-700 px-2 py-0.5 rounded font-mono';
+    }
+
+    function stopPreviewPlayback() {
+      pausePreviewPlayback();
+      state.currentTime = 0;
+      timelineSlider.value = 0;
+      currentTimeDisplay.textContent = formatTime(0);
+      if (state.mainType === 'video' && workerMainVideo.readyState >= 1) {
+        workerMainVideo.currentTime = 0.001;
+      }
+      renderCurrentFrame(0);
+      previewStatusBadge.textContent = '待機中';
+      previewStatusBadge.className = 'text-[10px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded font-mono';
+    }
+
+    function stopPreviewAudio() {
+      if (previewAudioSource) {
+        try { previewAudioSource.stop(); previewAudioSource.disconnect(); } catch (e) {}
+        previewAudioSource = null;
+      }
+      if (previewMainAudioSource) {
+        try { previewMainAudioSource.stop(); previewMainAudioSource.disconnect(); } catch (e) {}
+        previewMainAudioSource = null;
+      }
+    }
+
+    playPauseBtn.addEventListener('click', () => {
+      if (state.isPlaying) pausePreviewPlayback();
+      else startPreviewPlayback(parseFloat(timelineSlider.value) || state.currentTime || 0);
+    });
+    overlayPlayBtn.addEventListener('click', () => startPreviewPlayback(parseFloat(timelineSlider.value) || state.currentTime || 0));
+    stopBtn.addEventListener('click', stopPreviewPlayback);
+
+    let isUserDraggingSlider = false;
+    let wasPlayingBeforeDrag = false;
+
+    timelineSlider.addEventListener('pointerdown', () => {
+      wasPlayingBeforeDrag = state.isPlaying;
+    });
+
+    timelineSlider.addEventListener('input', (e) => {
+      if (!isUserDraggingSlider) {
+        wasPlayingBeforeDrag = state.isPlaying;
+        isUserDraggingSlider = true;
+      }
+      const targetTime = parseFloat(e.target.value);
+      state.currentTime = targetTime;
+      currentTimeDisplay.textContent = formatTime(targetTime);
+      if (state.mainType === 'video') {
+        workerMainVideo.pause();
+        workerMainVideo.currentTime = targetTime % (state.mainDuration || 1);
+      }
+      renderCurrentFrame(targetTime);
+    });
+
+    function commitSliderSeek() {
+      if (!isUserDraggingSlider) return;
+      isUserDraggingSlider = false;
+      const targetTime = parseFloat(timelineSlider.value);
+      state.currentTime = targetTime;
+      currentTimeDisplay.textContent = formatTime(targetTime);
+
+      if (wasPlayingBeforeDrag) {
+        startPreviewPlayback(targetTime);
+      } else if (state.mainType === 'video') {
+        seekVideoTo(workerMainVideo, targetTime % (state.mainDuration || 1)).then(() => renderCurrentFrame(targetTime));
+      } else {
+        renderCurrentFrame(targetTime);
+      }
+    }
+
+    timelineSlider.addEventListener('change', commitSliderSeek);
+    timelineSlider.addEventListener('pointerup', commitSliderSeek);
+    timelineSlider.addEventListener('touchend', commitSliderSeek);
+    timelineSlider.addEventListener('mouseup', commitSliderSeek);
+
+    // =========================================================================
+    // 12. 離線精準混音引擎（OfflineAudioContext：48kHz 立體聲）
+    // =========================================================================
+    async function renderMixedAudioBuffer(durationSec, sampleRate = 48000) {
+      const hasMain = state.mainType === 'video' && state.mainAudioEnabled && state.mainAudioBuffer;
+      const hasExtra = !!state.audioBuffer;
+      if (!hasMain && !hasExtra) return null;
+
+      const totalFrames = Math.max(1, Math.ceil(durationSec * sampleRate));
+      const offlineCtx = new OfflineAudioContext(2, totalFrames, sampleRate);
+
+      const limiter = offlineCtx.createDynamicsCompressor();
+      limiter.threshold.value = -1.0;
+      limiter.knee.value = 0.0;
+      limiter.ratio.value = 20.0;
+      limiter.attack.value = 0.003;
+      limiter.release.value = 0.05;
+      limiter.connect(offlineCtx.destination);
+
+      if (hasMain) {
+        const mainSrc = offlineCtx.createBufferSource();
+        mainSrc.buffer = state.mainAudioBuffer;
+        mainSrc.loop = true;
+
+        const mainGain = offlineCtx.createGain();
+        mainGain.gain.value = state.mainVolume;
+        mainSrc.connect(mainGain);
+        mainGain.connect(limiter);
+        mainSrc.start(0, 0);
+      }
+
+      if (hasExtra) {
+        const extraSrc = offlineCtx.createBufferSource();
+        extraSrc.buffer = state.audioBuffer;
+        extraSrc.loop = true;
+
+        const extraGain = offlineCtx.createGain();
+        extraGain.gain.value = state.audioVolume;
+        extraSrc.connect(extraGain);
+        extraGain.connect(limiter);
+
+        const bufDur = state.audioBuffer.duration;
+        if (state.audioOffset >= 0) {
+          if (state.audioOffset < durationSec) {
+            extraSrc.start(state.audioOffset, 0);
+          }
+        } else {
+          extraSrc.start(0, Math.abs(state.audioOffset) % bufDur);
+        }
+      }
+
+      return await offlineCtx.startRendering();
+    }
+
+    // =========================================================================
+    // 13. 匯出引擎 A（首選）：WebCodecs + Mediabunny 高速循序解碼 & 標準 MP4
+    // =========================================================================
+    function createLoopedVideoSampleReader(MB, file, mainDuration) {
+      let input = null;
+      let sink = null;
+      let iter = null;
+      let currentSample = null;
+      let nextSample = null;
+      let lastRequestedTime = -1;
+      let disposed = false;
+
+      const closeSample = (s) => {
+        if (s && typeof s.close === 'function') {
+          try { s.close(); } catch (e) {}
+        }
+      };
+
+      const closeIter = async () => {
+        if (iter && typeof iter.return === 'function') {
+          try { await iter.return(); } catch (e) {}
+        }
+        iter = null;
+      };
+
+      const startFromBeginning = async () => {
+        await closeIter();
+        closeSample(currentSample);
+        closeSample(nextSample);
+        currentSample = null;
+        nextSample = null;
+        iter = sink.samples(0, mainDuration > 0 ? mainDuration : undefined);
+        const first = await iter.next();
+        if (!first.done && first.value) {
+          currentSample = first.value;
+          const second = await iter.next();
+          if (!second.done && second.value) {
+            nextSample = second.value;
+          }
+        }
+      };
+
+      return {
+        async init() {
+          if (!MB.Input || !MB.ALL_FORMATS || !MB.BlobSource || !MB.VideoSampleSink) {
+            return false;
+          }
+          input = new MB.Input({
+            formats: MB.ALL_FORMATS,
+            source: new MB.BlobSource(file)
+          });
+          const videoTrack = await input.getPrimaryVideoTrack();
+          if (!videoTrack) return false;
+          const decodable = await videoTrack.canDecode();
+          if (!decodable) return false;
+          sink = new MB.VideoSampleSink(videoTrack);
+          await startFromBeginning();
+          return currentSample !== null;
+        },
+        async getSampleAt(videoTime) {
+          if (disposed || !sink) return null;
+          // 偵測循環播放回到開頭，重新開啟循序迭代器
+          if (lastRequestedTime >= 0 && videoTime + 0.001 < lastRequestedTime) {
+            await startFromBeginning();
+          }
+          lastRequestedTime = videoTime;
+
+          while (nextSample && nextSample.timestamp <= videoTime + 0.001) {
+            closeSample(currentSample);
+            currentSample = nextSample;
+            nextSample = null;
+            const res = await iter.next();
+            if (!res.done && res.value) {
+              nextSample = res.value;
+            } else {
+              break;
+            }
+          }
+          return currentSample;
+        },
+        async dispose() {
+          disposed = true;
+          await closeIter();
+          closeSample(currentSample);
+          closeSample(nextSample);
+          currentSample = null;
+          nextSample = null;
+          if (input && typeof input.dispose === 'function') {
+            try { input.dispose(); } catch (e) {}
+          }
+          input = null;
+          sink = null;
+        }
+      };
+    }
+
+    async function exportWithWebCodecs(dim, fps, totalDurationSec) {
+      let MB = window.Mediabunny;
+      if (!MB) {
+        updateExportProgressUI('正在載入 Mediabunny 封裝引擎...', 1, '連線 CDN 中');
+        try {
+          MB = await loadMediabunny();
+        } catch (loadErr) {
+          throw new Error(`Mediabunny 腳本無法載入（${loadErr.message || '網路或 CDN 連線失敗'}）`);
+        }
+      }
+      if (typeof window.VideoEncoder === 'undefined' || typeof window.VideoFrame === 'undefined') {
+        throw new Error('此瀏覽器不支援 WebCodecs API (VideoEncoder / VideoFrame)');
+      }
+
+      const exportStartWallMs = performance.now();
+      const videoBitrate = getRecommendedVideoBitrate(dim.width, dim.height);
+      const videoCodec = await MB.getFirstEncodableVideoCodec(['avc'], {
+        width: dim.width,
+        height: dim.height,
+        frameRate: fps,
+        quality: new MB.Quality({ bitrate: videoBitrate })
+      });
+
+      if (!videoCodec) {
+        throw new Error(`目前環境不支援 ${dim.width}x${dim.height} H.264 (AVC) 硬體編碼`);
+      }
+
+      updateExportProgressUI('正在進行 48kHz 離線精準混音...', 4, '準備音訊軌道');
+      const mixedAudioBuffer = await renderMixedAudioBuffer(totalDurationSec, 48000);
+
+      let audioCodec = null;
+      if (mixedAudioBuffer) {
+        audioCodec = await MB.getFirstEncodableAudioCodec(['aac', 'opus'], {
+          numberOfChannels: 2,
+          sampleRate: 48000,
+          quality: new MB.Quality({ bitrate: 128000 })
+        });
+        if (!audioCodec) {
+          throw new Error('目前環境不支援 AAC / Opus 音訊編碼');
+        }
+      }
+
+      const output = new MB.Output({
+        format: new MB.Mp4OutputFormat({ fastStart: 'in-memory' }),
+        target: new MB.BufferTarget()
+      });
+
+      const exportCanvas = document.createElement('canvas');
+      exportCanvas.width = dim.width;
+      exportCanvas.height = dim.height;
+      const exportCtx = exportCanvas.getContext('2d');
+
+      // 優化 1：靜態圖片預先縮放快取至離屏畫布
+      let cachedImageCanvas = null;
+      if (state.mainType === 'image') {
+        cachedImageCanvas = document.createElement('canvas');
+        cachedImageCanvas.width = dim.width;
+        cachedImageCanvas.height = dim.height;
+        const cachedCtx = cachedImageCanvas.getContext('2d');
+        drawFitMedia(cachedCtx, dim.width, dim.height, workerMainImage, state.mainWidth, state.mainHeight);
+      }
+
+      // 優化 2：影片嘗試啟用 Mediabunny 高速循序解碼
+      let sampleReader = null;
+      let decodeModeLabel = '圖片離屏快取';
+      if (state.mainType === 'video' && state.mainFile) {
+        updateExportProgressUI('正在初始化高速循序解碼器...', 8, '準備視訊軌道');
+        try {
+          const reader = createLoopedVideoSampleReader(MB, state.mainFile, state.mainDuration);
+          const ok = await reader.init();
+          if (ok) {
+            sampleReader = reader;
+            decodeModeLabel = 'WebCodecs 循序解碼';
+          } else {
+            await reader.dispose();
+            decodeModeLabel = 'video seek 相容模式';
+          }
+        } catch (readerErr) {
+          console.warn('循序解碼器初始化失敗，改用 video seek 相容模式:', readerErr);
+          decodeModeLabel = 'video seek 相容模式';
+        }
+      }
+
+      const videoSource = new MB.CanvasSource(exportCanvas, {
+        codec: videoCodec,
+        quality: new MB.Quality({ bitrate: videoBitrate }),
+        keyFrameInterval: 1
+      });
+      output.addVideoTrack(videoSource, { frameRate: fps });
+
+      let audioSource = null;
+      if (mixedAudioBuffer && audioCodec) {
+        audioSource = new MB.AudioBufferSource({
+          codec: audioCodec,
+          quality: new MB.Quality({ bitrate: 128000 })
+        });
+        output.addAudioTrack(audioSource);
+      }
+
+      try {
+        await output.start();
+
+        if (audioSource && mixedAudioBuffer) {
+          updateExportProgressUI(`正在編碼音訊軌 (${audioCodec.toUpperCase()})...`, 10, `音訊編碼: ${audioCodec.toUpperCase()}`);
+          await audioSource.add(mixedAudioBuffer);
+          audioSource.close();
+        }
+
+        const totalFrames = Math.max(1, Math.ceil(totalDurationSec * fps));
+        const frameDuration = 1 / fps;
+
+        if (state.mainType === 'video' && !sampleReader) {
+          workerMainVideo.pause();
+          workerMainVideo.muted = true;
+        }
+
+        // 優化 3：進度條 UI 節流（每 ~100ms 才更新一次 DOM，移除多餘 setTimeout）
+        let lastUiUpdateMs = 0;
+
+        for (let frameIdx = 0; frameIdx < totalFrames; frameIdx++) {
+          if (state.cancelExportRequested) throw new Error('EXPORT_CANCELED');
+
+          const frameTime = frameIdx * frameDuration;
+          const remainingDur = Math.max(0.001, Math.min(frameDuration, totalDurationSec - frameTime));
+
+          if (cachedImageCanvas) {
+            exportCtx.drawImage(cachedImageCanvas, 0, 0);
+          } else if (state.mainType === 'video') {
+            const videoTime = state.mainDuration > 0 ? (frameTime % state.mainDuration) : 0;
+            if (sampleReader) {
+              try {
+                const sample = await sampleReader.getSampleAt(videoTime);
+                if (sample) {
+                  const sw = sample.displayWidth || state.mainWidth;
+                  const sh = sample.displayHeight || state.mainHeight;
+                  const scale = Math.min(dim.width / sw, dim.height / sh);
+                  const drawW = Math.round(sw * scale);
+                  const drawH = Math.round(sh * scale);
+                  const dx = Math.round((dim.width - drawW) / 2);
+                  const dy = Math.round((dim.height - drawH) / 2);
+                  exportCtx.fillStyle = '#000000';
+                  exportCtx.fillRect(0, 0, dim.width, dim.height);
+                  sample.draw(exportCtx, dx, dy, drawW, drawH);
+                } else {
+                  exportCtx.fillStyle = '#000000';
+                  exportCtx.fillRect(0, 0, dim.width, dim.height);
+                }
+              } catch (drawErr) {
+                console.warn('VideoSample 繪製異常，自動退回 seekVideoTo:', drawErr);
+                await sampleReader.dispose();
+                sampleReader = null;
+                decodeModeLabel = 'video seek 相容模式';
+                await seekVideoTo(workerMainVideo, videoTime);
+                drawFitMedia(exportCtx, dim.width, dim.height, workerMainVideo, state.mainWidth, state.mainHeight);
+              }
+            } else {
+              await seekVideoTo(workerMainVideo, videoTime);
+              drawFitMedia(exportCtx, dim.width, dim.height, workerMainVideo, state.mainWidth, state.mainHeight);
+            }
+          } else {
+            exportCtx.fillStyle = '#000000';
+            exportCtx.fillRect(0, 0, dim.width, dim.height);
+          }
+
+          drawSubtitles(exportCtx, frameTime, dim.width, dim.height);
+
+          const isKeyFrame = frameIdx % fps === 0;
+          await videoSource.add(frameTime, remainingDur, { keyFrame: isKeyFrame });
+
+          const nowMs = performance.now();
+          if (nowMs - lastUiUpdateMs >= 100 || frameIdx === totalFrames - 1) {
+            lastUiUpdateMs = nowMs;
+            const pct = 12 + ((frameIdx + 1) / totalFrames) * 82;
+            updateExportProgressUI(
+              `高速合成中 (${decodeModeLabel}・${fps}fps)...`,
+              pct,
+              `影格: ${frameIdx + 1} / ${totalFrames}`
+            );
+          }
+        }
+
+        if (sampleReader) {
+          await sampleReader.dispose();
+          sampleReader = null;
+        }
+
+        videoSource.close();
+        updateExportProgressUI('正在寫入 fastStart 時間軸索引表...', 96, '封裝標準 MP4 檔頭...');
+        await output.finalize();
+
+        const finalBuffer = output.target.buffer;
+        if (!finalBuffer || finalBuffer.byteLength === 0) {
+          throw new Error('封裝完成的 MP4 緩衝區為空');
+        }
+
+        const elapsedSec = ((performance.now() - exportStartWallMs) / 1000).toFixed(1);
+        const codecLabel = audioCodec ? `H.264 + ${audioCodec.toUpperCase()}` : 'H.264 (無音軌)';
+        return {
+          blob: new Blob([finalBuffer], { type: 'video/mp4' }),
+          arrayBuffer: finalBuffer,
+          ext: 'mp4',
+          mimeType: 'video/mp4',
+          engineName: `WebCodecs + Mediabunny (${codecLabel}・${decodeModeLabel}・耗時 ${elapsedSec}s)`,
+          codecBadge: `標準 MP4・${fps}fps・${elapsedSec}s`,
+          desc: `已透過 ${decodeModeLabel} 輸出標準 MP4（${codecLabel} / ${fps}fps / 耗時 ${elapsedSec} 秒）。`
+        };
+      } catch (err) {
+        if (sampleReader) {
+          await sampleReader.dispose();
+          sampleReader = null;
+        }
+        if (output.state !== 'finalized' && output.state !== 'canceled') {
+          try { await output.cancel(); } catch (e) {}
+        }
+        throw err;
+      }
+    }
+
+    // =========================================================================
+    // 14. 匯出引擎 B（僅手動觸發）：MediaRecorder 相容備援
+    // =========================================================================
+    async function exportWithMediaRecorderFallback(dim, fps, totalDurationSec) {
+      const ctx = getAudioContext();
+      await ctx.resume();
+
+      const exportCanvas = document.createElement('canvas');
+      exportCanvas.width = dim.width;
+      exportCanvas.height = dim.height;
+      const exportCtx = exportCanvas.getContext('2d');
+
+      const streamDest = ctx.createMediaStreamDestination();
+
+      let exportMainAudioSource = null;
+      if (state.mainType === 'video' && state.mainAudioEnabled && state.mainAudioBuffer) {
+        exportMainAudioSource = ctx.createBufferSource();
+        exportMainAudioSource.buffer = state.mainAudioBuffer;
+        exportMainAudioSource.loop = true;
+
+        const mainGainNode = ctx.createGain();
+        mainGainNode.gain.value = state.mainVolume;
+        exportMainAudioSource.connect(mainGainNode);
+        mainGainNode.connect(streamDest);
+      }
+
+      let exportAudioSource = null;
+      if (state.audioBuffer) {
+        exportAudioSource = ctx.createBufferSource();
+        exportAudioSource.buffer = state.audioBuffer;
+        exportAudioSource.loop = true;
+
+        const gainNode = ctx.createGain();
+        gainNode.gain.value = state.audioVolume;
+        exportAudioSource.connect(gainNode);
+        gainNode.connect(streamDest);
+      }
+
+      const canvasStream = exportCanvas.captureStream(fps);
+      const combinedTracks = [
+        ...canvasStream.getVideoTracks(),
+        ...streamDest.stream.getAudioTracks()
+      ];
+      const combinedStream = new MediaStream(combinedTracks);
+
+      const supportedTypes = [
+        'video/mp4;codecs=avc1,mp4a.40.2',
+        'video/mp4',
+        'video/webm;codecs=vp9,opus',
+        'video/webm;codecs=vp8,opus',
+        'video/webm'
+      ];
+      let mimeType = 'video/webm';
+      for (const t of supportedTypes) {
+        if (window.MediaRecorder && MediaRecorder.isTypeSupported(t)) {
+          mimeType = t;
+          break;
+        }
+      }
+
+      const isActuallyMp4 = mimeType.includes('mp4');
+      const ext = isActuallyMp4 ? 'mp4' : 'webm';
+      const videoBitrate = getRecommendedVideoBitrate(dim.width, dim.height);
+
+      const recorder = new MediaRecorder(combinedStream, {
+        mimeType,
+        videoBitsPerSecond: videoBitrate
+      });
+
+      const recordedChunks = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data);
+      };
+
+      return new Promise((resolve, reject) => {
+        let timerId = null;
+        let stopped = false;
+
+        const cleanupSources = () => {
+          if (timerId) clearTimeout(timerId);
+          if (exportAudioSource) {
+            try { exportAudioSource.stop(); exportAudioSource.disconnect(); } catch (e) {}
+          }
+          if (exportMainAudioSource) {
+            try { exportMainAudioSource.stop(); exportMainAudioSource.disconnect(); } catch (e) {}
+          }
+          if (state.mainType === 'video') {
+            workerMainVideo.pause();
+            workerMainVideo.loop = false;
+          }
+        };
+
+        recorder.onerror = (ev) => {
+          if (stopped) return;
+          stopped = true;
+          cleanupSources();
+          reject(ev.error || new Error('MediaRecorder 錄製失敗'));
+        };
+
+        recorder.onstop = async () => {
+          if (stopped) return;
+          stopped = true;
+          cleanupSources();
+          if (state.cancelExportRequested) {
+            reject(new Error('EXPORT_CANCELED'));
+            return;
+          }
+          const rawBlob = new Blob(recordedChunks, { type: mimeType });
+          const ab = await rawBlob.arrayBuffer();
+          resolve({
+            blob: rawBlob,
+            arrayBuffer: ab,
+            ext,
+            mimeType,
+            engineName: `MediaRecorder (手動備援・${mimeType})`,
+            codecBadge: isActuallyMp4 ? '串流 MP4 (備援)' : 'WebM (備援)',
+            desc: `已透過手動備援模式輸出真實 .${ext} 檔案（底層：${mimeType}）。提醒：串流錄製可能缺少完整時間軸索引。`
+          });
+        };
+
+        recorder.start();
+
+        if (exportMainAudioSource) exportMainAudioSource.start(0, 0);
+
+        if (exportAudioSource) {
+          const bufDur = state.audioBuffer.duration;
+          if (state.audioOffset >= 0) {
+            if (state.audioOffset < totalDurationSec) {
+              exportAudioSource.start(ctx.currentTime + state.audioOffset, 0);
+            }
+          } else {
+            exportAudioSource.start(0, Math.abs(state.audioOffset) % bufDur);
+          }
+        }
+
+        if (state.mainType === 'video') {
+          workerMainVideo.loop = true;
+          workerMainVideo.currentTime = 0;
+          workerMainVideo.play().catch(() => {});
+        }
+
+        const startTs = performance.now();
+        const intervalMs = 1000 / fps;
+
+        const drawLoop = () => {
+          if (state.cancelExportRequested) {
+            if (recorder.state !== 'inactive') recorder.stop();
+            return;
+          }
+
+          const elapsedSec = (performance.now() - startTs) / 1000;
+          if (elapsedSec >= totalDurationSec) {
+            updateExportProgressUI('正在封裝備援檔案...', 98, '結束錄製中...');
+            if (recorder.state !== 'inactive') recorder.stop();
+            return;
+          }
+
+          if (state.mainType === 'image') {
+            drawFitMedia(exportCtx, dim.width, dim.height, workerMainImage, state.mainWidth, state.mainHeight);
+          } else if (state.mainType === 'video') {
+            drawFitMedia(exportCtx, dim.width, dim.height, workerMainVideo, state.mainWidth, state.mainHeight);
+          } else {
+            exportCtx.fillStyle = '#000000';
+            exportCtx.fillRect(0, 0, dim.width, dim.height);
+          }
+
+          drawSubtitles(exportCtx, elapsedSec, dim.width, dim.height);
+
+          const pct = (elapsedSec / totalDurationSec) * 96;
+          updateExportProgressUI(
+            '備援即時錄製中（建議勿切換分頁）...',
+            pct,
+            `${formatTime(elapsedSec)} / ${formatTime(totalDurationSec)}`
+          );
+
+          timerId = setTimeout(drawLoop, intervalMs);
+        };
+
+        drawLoop();
+      });
+    }
+
+    // =========================================================================
+    // 15. 匯出主控流程（禁止靜默回落，自動執行檔頭體檢）
+    // =========================================================================
+    async function finalizeExportResult(result, dim) {
+      safeRevokeUrl(state.exportObjectUrl);
+      state.exportBlob = result.blob;
+      state.exportMimeType = result.mimeType;
+      state.exportObjectUrl = URL.createObjectURL(result.blob);
+
+      const sizeMb = (result.blob.size / (1024 * 1024)).toFixed(2);
+      const finalFilename = `composite_${dim.width}x${dim.height}_${Date.now()}.${result.ext}`;
+
+      downloadResultBtn.href = state.exportObjectUrl;
+      downloadResultBtn.download = finalFilename;
+      downloadBtnText.textContent = `下載 ${finalFilename} (${sizeMb} MB)`;
+
+      exportSuccessTitle.textContent = result.engineName.includes('WebCodecs')
+        ? '合成成功！（WebCodecs 標準 MP4）'
+        : '合成完成！（手動備援格式）';
+      exportCodecBadge.textContent = result.codecBadge;
+      exportSuccessDesc.textContent = `${result.desc} 檔案大小：${sizeMb} MB。`;
+
+      exportProgressContainer.classList.add('hidden');
+      exportSuccessCard.classList.remove('hidden');
+
+      const report = inspectMediaArrayBuffer(result.arrayBuffer, finalFilename, result.engineName);
+      showDiagnosticText(report);
+
+      showToast('合成完成！已自動完成檔頭體檢', 'success');
+    }
+
+    cancelExportBtn.addEventListener('click', () => {
+      if (!state.isExporting) return;
+      state.cancelExportRequested = true;
+      updateExportProgressUI('正在取消並清理資源...', parseInt(exportPercentText.textContent, 10) || 0, '取消中');
+    });
+
+    dismissErrorBtn.addEventListener('click', () => {
+      exportErrorCard.classList.add('hidden');
+    });
+
+    startExportBtn.addEventListener('click', async () => {
+      if (state.isExporting) return;
+      if (!state.mainType && !state.audioBuffer) {
+        showToast('請先載入主畫面或音訊檔案', 'warning');
+        return;
+      }
+
+      stopPreviewPlayback();
+      await acquireWakeLock();
+
+      state.isExporting = true;
+      state.cancelExportRequested = false;
+      startExportBtn.disabled = true;
+      exportErrorCard.classList.add('hidden');
+      exportSuccessCard.classList.add('hidden');
+      exportProgressContainer.classList.remove('hidden');
+      updateExportProgressUI('正在初始化高速 WebCodecs 管線...', 0, '準備中');
+
+      const dim = getTargetDimensions();
+      const fps = state.fps || 30;
+      const totalDurationSec = Math.max(0.5, state.totalDuration || 10);
+      const origVideoLoop = workerMainVideo.loop;
+
+      try {
+        const result = await exportWithWebCodecs(dim, fps, totalDurationSec);
+        await finalizeExportResult(result, dim);
+      } catch (err) {
+        exportProgressContainer.classList.add('hidden');
+        if (err && err.message === 'EXPORT_CANCELED') {
+          showToast('已取消本次匯出作業', 'info');
+        } else {
+          const msg = err && err.message ? err.message : String(err);
+          console.error('WebCodecs 匯出失敗（已阻止靜默回落）:', err);
+          exportErrorMessage.textContent = `錯誤原因：${msg}`;
+          exportErrorCard.classList.remove('hidden');
+          showDiagnosticText(`=== WebCodecs 匯出失敗紀錄 ===\n解析度: ${dim.width}x${dim.height}\n原因: ${msg}`);
+          showToast('WebCodecs 匯出失敗，請查看錯誤卡片說明', 'error');
+        }
+      } finally {
+        workerMainVideo.loop = origVideoLoop;
+        state.isExporting = false;
+        state.cancelExportRequested = false;
+        startExportBtn.disabled = false;
+        await releaseWakeLock();
+      }
+    });
+
+    manualFallbackExportBtn.addEventListener('click', async () => {
+      if (state.isExporting) return;
+      if (!state.mainType && !state.audioBuffer) return;
+
+      stopPreviewPlayback();
+      await acquireWakeLock();
+
+      state.isExporting = true;
+      state.cancelExportRequested = false;
+      startExportBtn.disabled = true;
+      exportErrorCard.classList.add('hidden');
+      exportSuccessCard.classList.add('hidden');
+      exportProgressContainer.classList.remove('hidden');
+      updateExportProgressUI('正在啟動手動備援 MediaRecorder...', 0, '備援模式');
+
+      const dim = getTargetDimensions();
+      const fps = state.fps || 30;
+      const totalDurationSec = Math.max(0.5, state.totalDuration || 10);
+      const origVideoLoop = workerMainVideo.loop;
+
+      try {
+        const result = await exportWithMediaRecorderFallback(dim, fps, totalDurationSec);
+        await finalizeExportResult(result, dim);
+      } catch (err) {
+        exportProgressContainer.classList.add('hidden');
+        if (err && err.message === 'EXPORT_CANCELED') {
+          showToast('已取消備援匯出作業', 'info');
+        } else {
+          showToast(`備援匯出失敗: ${err.message || err}`, 'error');
+        }
+      } finally {
+        workerMainVideo.loop = origVideoLoop;
+        state.isExporting = false;
+        state.cancelExportRequested = false;
+        startExportBtn.disabled = false;
+        await releaseWakeLock();
+      }
+    });
+
+    // =========================================================================
+    // 16. 成品試播彈窗
+    // =========================================================================
+    previewResultBtn.addEventListener('click', () => {
+      if (!state.exportBlob) return;
+      safeRevokeUrl(state.modalObjectUrl);
+      state.modalObjectUrl = URL.createObjectURL(state.exportBlob);
+      modalVideoPlayer.src = state.modalObjectUrl;
+      const sizeMb = (state.exportBlob.size / (1024 * 1024)).toFixed(2);
+      modalMetaText.textContent = `檔案資訊：${state.exportMimeType}・${sizeMb} MB（可直接拖曳進度條測試）`;
+      resultModal.classList.remove('hidden');
+      modalVideoPlayer.play().catch(() => {});
+    });
+
+    function closeResultModal() {
+      resultModal.classList.add('hidden');
+      modalVideoPlayer.pause();
+      modalVideoPlayer.removeAttribute('src');
+      modalVideoPlayer.load();
+      safeRevokeUrl(state.modalObjectUrl);
+      state.modalObjectUrl = null;
+    }
+
+    closeModalBtn.addEventListener('click', closeResultModal);
+    closeModalBtn2.addEventListener('click', closeResultModal);
+    resultModal.addEventListener('click', (e) => {
+      if (e.target === resultModal) closeResultModal();
+    });
+
+    // =========================================================================
+    // 17. 初始化
+    // =========================================================================
+    updateAudioRangeSlice();
+    setupCanvasResolution();
+    renderCurrentFrame(0);
+    loadMediabunny()
+      .catch(() => {})
+      .finally(() => detectEncodingCapabilities());
+  </script>
+</body>
+</html>
