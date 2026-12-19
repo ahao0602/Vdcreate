@@ -162,11 +162,31 @@
 
             <!-- 篩選標籤列 -->
             <div class="mt-4 pt-4 border-t border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <p class="text-sm text-gray-500 mt-1">請試著切換「全部地區」或「全部優惠」以查看更多可用代碼。</p>
-                <button id="btn-reset-filters" class="mt-4 bg-black text-white text-sm font-medium px-4 py-2 rounded-xl hover:bg-neutral-800 transition">
-                    重設篩選條件
-                </button>
+                <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
+                    <button type="button" data-filter="all" class="filter-chip active shrink-0 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold bg-black text-white transition">全部優惠</button>
+                    <button type="button" data-filter="existing" class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition">舊戶可用</button>
+                    <button type="button" data-filter="new" class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition">新戶專屬</button>
+                    <button type="button" data-filter="airport" class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition">機場／高鐵</button>
+                </div>
+                <div class="text-xs text-gray-500 font-medium shrink-0">
+                    共找到 <span id="result-count" class="font-bold text-gray-900">0</span> 張適用優惠券
+                </div>
             </div>
+        </section>
+
+        <!-- 優惠券卡片列表 -->
+        <section id="coupon-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></section>
+
+        <!-- 查無資料提示 -->
+        <section id="empty-state" class="hidden bg-white rounded-2xl p-8 text-center border border-gray-200/80 shadow-sm">
+            <div class="w-12 h-12 rounded-full bg-gray-100 text-gray-400 flex items-center justify-center mx-auto mb-3">
+                <i class="ph ph-ticket text-2xl"></i>
+            </div>
+            <h3 class="text-base font-bold text-gray-900">目前沒有符合條件的優惠券</h3>
+            <p class="text-sm text-gray-500 mt-1">請試著切換「全部地區」、「全部優惠」或清除搜尋關鍵字。</p>
+            <button id="btn-reset-filters" class="mt-4 bg-black text-white text-sm font-medium px-4 py-2 rounded-xl hover:bg-neutral-800 transition">
+                重設篩選條件
+            </button>
         </section>
 
         <!-- 實付車資與信用卡疊加試算機 -->
@@ -419,6 +439,8 @@
             { id: 'taichung', name: '台中市（含潭子/高鐵）', lat: 24.2095, lng: 120.7056 },
             { id: 'tainan', name: '台南市', lat: 22.9999, lng: 120.2269 },
             { id: 'kaohsiung', name: '高雄市', lat: 22.6273, lng: 120.3014 }
+        ];
+
         let state = { region: 'taichung', filter: 'all', query: '' };
 
         const elRegionSelect = document.getElementById('region-select');
@@ -482,6 +504,38 @@
             toastIcon.className = type === 'error'
                 ? 'ph-fill ph-warning-circle text-amber-400 text-lg'
                 : 'ph-fill ph-check-circle text-emerald-400 text-lg';
+
+            toast.classList.remove('opacity-0', 'translate-y-4');
+            toast.classList.add('opacity-100', 'translate-y-0');
+
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', 'translate-y-4');
+            }, 2600);
+        }
+
+        function copyCode(code) {
+            const textarea = document.createElement('textarea');
+            textarea.value = code;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                const ok = document.execCommand('copy');
+                if (ok) {
+                    showToast(`已複製序號：${code}`);
+                } else {
+                    showToast('複製失敗，請長按序號手動複製', 'error');
+                }
+            } catch (err) {
+                showToast('複製失敗，請長按序號手動複製', 'error');
+            } finally {
+                document.body.removeChild(textarea);
+            }
+        }
+
         function openExternalSearch(platform) {
             const now = new Date();
             const yearMonth = `${now.getFullYear()}年${now.getMonth() + 1}月`;
@@ -499,32 +553,26 @@
             window.open(targetUrl, '_blank', 'noopener,noreferrer');
         }
 
-        function renderCoupons() {
-            const kw = state.query.trim().toLowerCase();
-            const filtered = COUPONS.filter(c => {
-                const matchRegion = state.region === 'all' || (c.regions || []).includes('all') || (c.regions || []).includes(state.region);
-                let matchFilter = true;
-                if (state.filter === 'existing') {
-                    matchFilter = c.type === 'existing' || (c.tags || []).some(t => t.includes('舊戶'));
-                } else if (state.filter === 'new') {
-                    matchFilter = c.type === 'new' || (c.tags || []).some(t => t.includes('新戶'));
-                } else if (state.filter === 'airport') {
-                    matchFilter = c.type === 'airport';
-                }
-                let matchQuery = true;
-                if (kw) {
-                    const haystack = [
-                        c.code,
-                        c.title,
-                        c.discountText,
-                        c.subDiscount,
-                        c.description,
-                        ...(c.tags || [])
-                    ].join(' ').toLowerCase();
-                    matchQuery = haystack.includes(kw);
-                }
-                return matchRegion && matchFilter && matchQuery;
-            });
+        function detectLocation() {
+            if (!navigator.geolocation) {
+                showToast('此瀏覽器不支援自動定位，請手動選擇縣市', 'error');
+                return;
+            }
+            elHeaderLocText.textContent = '定位中...';
+            elLocStatus.textContent = '正在取得您的位置座標（僅於本機端比對，不會上傳）...';
+
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    const { latitude, longitude } = pos.coords;
+                    let closest = REGION_COORDS[0];
+                    let minDist = Infinity;
+                    for (const r of REGION_COORDS) {
+                        const d = getDistanceSq(latitude, longitude, r.lat, r.lng);
+                        if (d < minDist) {
+                            minDist = d;
+                            closest = r;
+                        }
+                    }
                     state.region = closest.id;
                     elRegionSelect.value = closest.id;
                     updateLocationUI(closest.name, true);
@@ -560,6 +608,7 @@
         }
 
         function renderCoupons() {
+            const kw = state.query.trim().toLowerCase();
             const filtered = COUPONS.filter(c => {
                 const matchRegion = state.region === 'all' || (c.regions || []).includes('all') || (c.regions || []).includes(state.region);
                 let matchFilter = true;
@@ -570,7 +619,19 @@
                 } else if (state.filter === 'airport') {
                     matchFilter = c.type === 'airport';
                 }
-                return matchRegion && matchFilter;
+                let matchQuery = true;
+                if (kw) {
+                    const haystack = [
+                        c.code,
+                        c.title,
+                        c.discountText,
+                        c.subDiscount,
+                        c.description,
+                        ...(c.tags || [])
+                    ].join(' ').toLowerCase();
+                    matchQuery = haystack.includes(kw);
+                }
+                return matchRegion && matchFilter && matchQuery;
             });
 
             filtered.sort((a, b) => {
