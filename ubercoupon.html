@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Uber 當地優惠券查找器</title>
+    <!-- 載入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 載入 Inter 與 Noto Sans TC 字型 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- 載入 Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+                    },
+                    colors: {
+                        uber: {
+                            black: '#000000',
+                            dark: '#141414',
+                            green: '#059669',
+                            accent: '#276EF1'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #f4f5f7;
+            color: #111827;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .coupon-card {
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .coupon-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
+        }
+        .ticket-divider {
+            position: relative;
+            border-top: 2px dashed #e5e7eb;
+        }
+        .ticket-divider::before,
+        .ticket-divider::after {
+            content: '';
+            position: absolute;
+            top: -10px;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background-color: #f4f5f7;
+        }
+        .ticket-divider::before { left: -26px; }
+        .ticket-divider::after { right: -26px; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-black selection:text-white">
+
+    <!-- 頂部導覽列 -->
+    <header class="bg-black text-white sticky top-0 z-30 shadow-md">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 bg-white text-black rounded-lg flex items-center justify-center font-bold text-lg tracking-tighter">
+                    U
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold leading-tight">當地 Uber 優惠查找</h1>
+                    <p class="text-[11px] text-gray-400 leading-none">自動讀取清單・刷卡回饋疊加</p>
+                </div>
+            </div>
+            <button id="btn-locate-header" class="flex items-center gap-1.5 bg-neutral-800 hover:bg-neutral-700 active:scale-95 transition text-xs sm:text-sm font-medium px-3 py-2 rounded-full border border-neutral-700">
+                <i class="ph-fill ph-gps-fix text-emerald-400 text-base"></i>
+                <span id="header-location-text">定位中...</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 主內容區 -->
+    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+        <!-- 定位與地區選擇卡片 -->
+        <section class="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-gray-200/80">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div class="space-y-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div id="sync-badge" class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                            <span id="last-updated-text">正在讀取 coupons.json...</span>
+                        </div>
+                        <button id="btn-refresh-data" class="inline-flex items-center gap-1 text-xs font-medium text-gray-600 hover:text-black bg-gray-100 hover:bg-gray-200 px-2.5 py-1 rounded-full transition">
+                            <i class="ph ph-arrows-clockwise" id="refresh-icon"></i>
+                            <span>重新整理</span>
+                        </button>
+                    </div>
+                    <h2 class="text-xl sm:text-2xl font-bold text-gray-900 pt-1">
+                        探索你附近的搭車折扣
+                    </h2>
+                    <p id="location-status" class="text-sm text-gray-500">
+                        可點擊自動定位偵測縣市，或手動切換下方出發地區。
+                    </p>
+                </div>
+
+                <!-- 地區選擇器與定位按鈕 -->
+                <div class="flex flex-col sm:flex-row gap-2.5 w-full md:w-auto">
+                    <div class="relative flex-1 sm:w-48">
+                        <i class="ph ph-map-pin absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-lg pointer-events-none"></i>
+                        <select id="region-select" class="w-full appearance-none bg-gray-50 hover:bg-gray-100 border border-gray-300 text-gray-900 text-sm font-medium rounded-xl pl-10 pr-8 py-3 focus:outline-none focus:ring-2 focus:ring-black transition cursor-pointer">
+                            <option value="all">全部台灣地區</option>
+                            <option value="taichung">台中市（含潭子/高鐵）</option>
+                            <option value="taipei">雙北地區（台北/新北）</option>
+                            <option value="taoyuan">桃園市（含機場）</option>
+                            <option value="hsinchu">新竹市/縣</option>
+                            <option value="tainan">台南市</option>
+                            <option value="kaohsiung">高雄市</option>
+                        </select>
+                        <i class="ph ph-caret-down absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none"></i>
+                    </div>
+                    <button id="btn-auto-locate" class="flex items-center justify-center gap-2 bg-black hover:bg-neutral-800 active:scale-95 text-white text-sm font-semibold px-5 py-3 rounded-xl transition shadow-sm whitespace-nowrap">
+                        <i class="ph ph-navigation-arrow text-lg"></i>
+                        <span>自動偵測位置</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 站內關鍵字搜尋與一鍵外部搜尋 -->
+            <div class="mt-4 pt-4 border-t border-gray-100 space-y-3">
+                <div class="relative">
+                    <i class="ph ph-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-lg pointer-events-none"></i>
+                    <input type="text" id="search-input" placeholder="搜尋優惠碼、關鍵字（例如：機場、小黃、8折、青少年、CTAIRPORT...）" class="w-full bg-gray-50 hover:bg-gray-100/80 focus:bg-white border border-gray-300 text-gray-900 text-sm rounded-xl pl-10 pr-10 py-2.5 focus:outline-none focus:ring-2 focus:ring-black transition">
+                    <button id="btn-clear-search" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 p-1 transition" title="清除搜尋">
+                        <i class="ph-fill ph-x-circle text-lg"></i>
+                    </button>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-medium text-gray-500 flex items-center gap-1">
+                        <i class="ph ph-arrow-square-out"></i> 一鍵搜最新：
+                    </span>
+                    <button type="button" onclick="openExternalSearch('google')" class="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200/70 transition">
+                        Google 搜尋
+                    </button>
+                    <button type="button" onclick="openExternalSearch('ptt')" class="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-800 border border-neutral-200 transition">
+                        PTT 最新討論
+                    </button>
+                    <button type="button" onclick="openExternalSearch('dcard')" class="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200/70 transition">
+                        Dcard 分享
+                    </button>
+                    <button type="button" onclick="openExternalSearch('threads')" class="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-800 border border-gray-300/70 transition">
+                        Threads 脆
+                    </button>
+                </div>
+            </div>
+
+            <!-- 篩選標籤列 -->
+            <div class="mt-4 pt-4 border-t border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <p class="text-sm text-gray-500 mt-1">請試著切換「全部地區」或「全部優惠」以查看更多可用代碼。</p>
+                <button id="btn-reset-filters" class="mt-4 bg-black text-white text-sm font-medium px-4 py-2 rounded-xl hover:bg-neutral-800 transition">
+                    重設篩選條件
+                </button>
+            </div>
+        </section>
+
+        <!-- 實付車資與信用卡疊加試算機 -->
+        <section class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-gray-200/80">
+            <div class="flex items-center gap-2.5 mb-4">
+                <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                    <i class="ph-fill ph-calculator text-xl"></i>
+                </div>
+                <div>
+                    <h3 class="text-base sm:text-lg font-bold text-gray-900">單趟折後車資試算（含刷卡回饋）</h3>
+                    <p class="text-xs text-gray-500">預估套用序號與信用卡回饋後的最終成本</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                    <label for="calc-fare" class="block text-xs font-semibold text-gray-700 mb-1.5">預估原始車資 (NT$)</label>
+                    <input type="number" id="calc-fare" min="0" step="10" value="300" class="w-full bg-gray-50 border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-black">
+                </div>
+                <div>
+                    <label for="calc-coupon" class="block text-xs font-semibold text-gray-700 mb-1.5">選擇套用優惠券</label>
+                    <select id="calc-coupon" class="w-full bg-gray-50 border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-black"></select>
+                </div>
+                <div>
+                    <label for="calc-card" class="block text-xs font-semibold text-gray-700 mb-1.5">搭配信用卡回饋</label>
+                    <select id="calc-card" class="w-full bg-gray-50 border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-black">
+                        <option value="0.035">玉山 Unicard（最高 3.5%）</option>
+                        <option value="0.033">國泰 CUBE 卡（最高 3.3%）</option>
+                        <option value="0.03">台新 @GoGo / 精選（約 3.0%）</option>
+                        <option value="0.01">一般無加碼信用卡（1.0%）</option>
+                        <option value="0">不使用回饋（0%）</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="mt-5 bg-neutral-900 text-white rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs sm:text-sm">
+                    <div>
+                        <span class="text-gray-400">序號折抵：</span>
+                        <span id="calc-discount-amt" class="font-bold text-emerald-400">-$0</span>
+                    </div>
+                    <div>
+                        <span class="text-gray-400">信用卡回饋：</span>
+                        <span id="calc-cashback-amt" class="font-bold text-blue-400">-$0</span>
+                    </div>
+                </div>
+                <div class="flex items-baseline gap-2 border-t sm:border-t-0 border-neutral-800 pt-3 sm:pt-0">
+                    <span class="text-xs text-gray-400">實質花費</span>
+                    <span id="calc-final-amt" class="text-2xl font-bold tracking-tight">NT$ 300</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- 實用貼士 -->
+        <section class="bg-amber-50 border border-amber-200/80 rounded-2xl p-4 sm:p-5 text-sm text-amber-900">
+            <div class="flex items-start gap-3">
+                <i class="ph-fill ph-warning-circle text-amber-600 text-xl shrink-0 mt-0.5"></i>
+                <div class="space-y-1.5">
+                    <h4 class="font-bold">輸入與使用提醒</h4>
+                    <ul class="list-disc list-inside space-y-1 text-xs sm:text-sm text-amber-800/90">
+                        <li>複製代碼後，請開啟 <strong>Uber App → 帳戶 → 錢包 → 新增優惠序號</strong> 進行輸入。</li>
+                        <li>本網頁部署至 GitHub Pages 後，會自動讀取排程更新的 <code>coupons.json</code>。</li>
+                        <li>單一趟行程僅能套用一組優惠序號，實際折抵金額請以叫車畫面顯示為準。</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 頁尾 -->
+    <footer class="bg-white border-t border-gray-200 mt-8 py-6 text-center text-xs text-gray-500">
+        <div class="max-w-5xl mx-auto px-4 space-y-1">
+            <p>本頁面整理自公開優惠資訊，實際活動規則與有效期限以 Uber 官方 App 內顯示為準。</p>
+            <p class="text-gray-400">提示：點擊「自動偵測位置」僅於瀏覽器本機端比對座標，不會上傳您的位置資料。</p>
+        </div>
+    </footer>
+
+    <!-- 自訂 Toast 通知 -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 translate-y-4">
+        <div class="bg-neutral-900 text-white text-sm font-medium px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 border border-neutral-700">
+            <i id="toast-icon" class="ph-fill ph-check-circle text-emerald-400 text-lg"></i>
+            <span id="toast-msg">已複製優惠碼</span>
+        </div>
+    </div>
+
+    <script>
+        // 內建備援資料（當直接以本機 file:// 開啟無法 fetch coupons.json 時使用）
+        const FALLBACK_COUPONS = [
+            {
+                id: 'uberwow26',
+                code: 'UBERWOW26',
+                title: '指定區域 2 趟 8 折',
+                discountText: '8 折',
+                subDiscount: '單趟最高折 $80',
+                type: 'existing',
+                tags: ['舊戶可用', '台中重點推薦', '限量 30,000 組'],
+                regions: ['all', 'taichung', 'taipei', 'taoyuan', 'hsinchu', 'tainan', 'kaohsiung'],
+                featuredRegions: ['taichung'],
+                expiry: '2026/12/31',
+                description: '一般行程上限 $40×2 趟；舒適／六人座等上限 $80×2 趟，新戶另加首趟折 $200。',
+                calcType: 'percent',
+                calcRate: 0.20,
+                calcCap: 80
+            },
+            {
+                id: '930home',
+                code: '930回家',
+                title: '新舊戶回家大禮包',
+                discountText: '最高 $200',
+                subDiscount: '整組多券合計 $930',
+                type: 'new',
+                tags: ['新戶首搭', '舊戶指定車型 8 折'],
+                regions: ['all', 'taichung', 'taipei', 'taoyuan', 'hsinchu', 'tainan', 'kaohsiung'],
+                featuredRegions: ['taichung', 'taipei'],
+                expiry: '2026/12/31',
+                description: '新戶首趟最高折 $200；舊戶未使用過的指定車型首搭享 8 折優惠。',
+                calcType: 'fixed',
+                calcValue: 200
+            },
+            {
+                id: 'xmashsr26',
+                code: 'XMASHSR26',
+                title: '指定高鐵站接送優惠',
+                discountText: '85 折',
+                subDiscount: '單趟最高折 $60',
+                type: 'airport',
+                tags: ['高鐵站接送', '舊戶可用', '限量'],
+                regions: ['all', 'taichung', 'taipei', 'hsinchu', 'tainan', 'kaohsiung'],
+                featuredRegions: ['taichung', 'taipei', 'kaohsiung'],
+                expiry: '2026/12/27',
+                description: '指定帳號於台中、台北、左營等指定高鐵站上下車享 1 趟 85 折，最高折抵 $60。',
+                calcType: 'percent',
+                calcRate: 0.15,
+                calcCap: 60
+            },
+            {
+                id: 'citwnu',
+                code: 'CITWNU',
+                title: '五大機場送機專屬',
+                discountText: '最高 $500',
+                subDiscount: '不適用接機',
+                type: 'airport',
+                tags: ['機場送機', '乘車新戶'],
+                regions: ['taipei', 'taoyuan', 'taichung', 'tainan', 'kaohsiung'],
+                featuredRegions: ['taoyuan', 'taichung', 'taipei', 'kaohsiung'],
+                expiry: '2026/12/31',
+                description: '適用桃園、松山、台中（清泉崗）、台南、高雄機場送機行程 1 趟，最高折 $500。',
+                calcType: 'fixed',
+                calcValue: 500
+            },
+            {
+                id: 'ct2026150',
+                code: 'CT2026150',
+                title: '台灣新戶無低消乘車金',
+                discountText: '$150',
+                subDiscount: '單趟直接折抵',
+                type: 'new',
+                tags: ['新戶專屬', '無低消'],
+                regions: ['all', 'taichung', 'taipei', 'taoyuan', 'hsinchu', 'tainan', 'kaohsiung'],
+                featuredRegions: [],
+                expiry: '2026/12/31',
+                description: '台灣地區首次搭乘新戶享 1 趟 $150 乘車金，部分需經由指定活動連結註冊。',
+                calcType: 'fixed',
+                calcValue: 150
+            },
+            {
+                id: 'fet120',
+                code: 'FET120',
+                title: '長效期新戶雙趟折抵',
+                discountText: '$120 × 2',
+                subDiscount: '合計最高折 $240',
+                type: 'new',
+                tags: ['新戶專屬', '2027 適用'],
+                regions: ['all', 'taichung', 'taipei', 'taoyuan', 'hsinchu', 'tainan', 'kaohsiung'],
+                featuredRegions: [],
+                expiry: '2027/06/30',
+                description: '台灣新戶單趟最高折 $120，共 2 趟。效期較長，適合年底或明年首搭使用。',
+                calcType: 'fixed',
+                calcValue: 120
+            },
+            {
+                id: 'ctairport25',
+                code: 'CTAIRPORT25',
+                title: '舊戶機場行程 2 趟 85 折',
+                discountText: '85 折',
+                subDiscount: '單趟最高折 $100',
+                type: 'airport',
+                tags: ['舊戶可用', '機場接送'],
+                regions: ['taipei', 'taoyuan', 'taichung', 'tainan', 'kaohsiung'],
+                featuredRegions: ['taoyuan', 'taichung', 'taipei', 'kaohsiung'],
+                expiry: '2026/12/31',
+                description: '舊戶適用；桃園機場下車，或往返松山／台中清泉崗／台南／高雄機場享 2 趟 85 折。',
+                calcType: 'percent',
+                calcRate: 0.15,
+                calcCap: 100
+            },
+            {
+                id: 'teen200',
+                code: '青少年首搭優步',
+                title: '青少年帳戶首搭優惠',
+                discountText: '$200',
+                subDiscount: '1 趟直接折抵',
+                type: 'new',
+                tags: ['新戶專屬', '家庭群組', '青少年'],
+                regions: ['all', 'taichung', 'taipei', 'taoyuan', 'hsinchu', 'tainan', 'kaohsiung'],
+                featuredRegions: [],
+                expiry: '2026/12/31',
+                description: '舊戶家庭群組下的「青少年帳戶」新用戶專屬，首趟搭乘折抵 $200。',
+                calcType: 'fixed',
+                calcValue: 200
+            },
+            {
+                id: 'yhtaxi200',
+                code: '雲花東有優黃',
+                title: '雲林／花蓮／台東小黃專屬',
+                discountText: '$200',
+                subDiscount: '優步小黃 1 趟折抵',
+                type: 'existing',
+                tags: ['舊戶可用', '優步小黃', '限定地區'],
+                regions: ['all'],
+                featuredRegions: [],
+                expiry: '2026/12/31',
+                description: '限雲林、花蓮、台東地區搭乘「優步小黃」行程 1 趟折抵 $200。',
+                calcType: 'fixed',
+                calcValue: 200
+            },
+            {
+                id: '1couriertw26',
+                code: '1COURIERTW26',
+                title: '優快送寄件專屬折抵',
+                discountText: '$300',
+                subDiscount: '非搭車・限寄件服務',
+                type: 'existing',
+                tags: ['舊戶可用', '優快送'],
+                regions: ['all', 'taichung', 'taipei', 'taoyuan', 'hsinchu', 'tainan', 'kaohsiung'],
+                featuredRegions: [],
+                expiry: '2026/12/31',
+                description: '非乘車行程，限使用「優快送」包裹寄送服務 1 趟折抵 $300。',
+                calcType: 'fixed',
+                calcValue: 300
+            }
+        ];
+
+        let COUPONS = [...FALLBACK_COUPONS];
+
+        const REGION_COORDS = [
+            { id: 'taipei', name: '雙北地區（台北/新北）', lat: 25.0330, lng: 121.5654 },
+            { id: 'taoyuan', name: '桃園市（含機場）', lat: 24.9936, lng: 121.3010 },
+            { id: 'hsinchu', name: '新竹市/縣', lat: 24.8138, lng: 120.9675 },
+            { id: 'taichung', name: '台中市（含潭子/高鐵）', lat: 24.2095, lng: 120.7056 },
+            { id: 'tainan', name: '台南市', lat: 22.9999, lng: 120.2269 },
+            { id: 'kaohsiung', name: '高雄市', lat: 22.6273, lng: 120.3014 }
+        let state = { region: 'taichung', filter: 'all', query: '' };
+
+        const elRegionSelect = document.getElementById('region-select');
+        const elHeaderLocText = document.getElementById('header-location-text');
+        const elLocStatus = document.getElementById('location-status');
+        const elCouponGrid = document.getElementById('coupon-grid');
+        const elEmptyState = document.getElementById('empty-state');
+        const elResultCount = document.getElementById('result-count');
+        const elFilterChips = document.querySelectorAll('.filter-chip');
+        const elSearchInput = document.getElementById('search-input');
+        const elBtnClearSearch = document.getElementById('btn-clear-search');
+        const elCalcFare = document.getElementById('calc-fare');
+        const elCalcCoupon = document.getElementById('calc-coupon');
+        const elCalcCard = document.getElementById('calc-card');
+        const elCalcDiscount = document.getElementById('calc-discount-amt');
+        const elCalcCashback = document.getElementById('calc-cashback-amt');
+        const elCalcFinal = document.getElementById('calc-final-amt');
+        const elLastUpdated = document.getElementById('last-updated-text');
+        const elSyncBadge = document.getElementById('sync-badge');
+        const elRefreshIcon = document.getElementById('refresh-icon');
+
+        async function loadCouponsFromJson(isManual = false) {
+            elRefreshIcon.classList.add('animate-spin');
+            try {
+                const res = await fetch(`./coupons.json?t=${Date.now()}`, { cache: 'no-store' });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+                if (Array.isArray(data.coupons) && data.coupons.length > 0) {
+                    COUPONS = data.coupons;
+                    const updatedStr = data.updated_at || '未知時間';
+                    elLastUpdated.textContent = `自動更新於：${updatedStr}`;
+                    elSyncBadge.className = 'inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/60';
+                    if (isManual) showToast(`已同步最新清單（共 ${COUPONS.length} 張）`);
+                }
+            } catch (err) {
+                COUPONS = [...FALLBACK_COUPONS];
+                elLastUpdated.textContent = '目前使用內建備援清單（部署至 GitHub 後自動同步）';
+                elSyncBadge.className = 'inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200/60';
+                if (isManual) showToast('無法讀取遠端 coupons.json，已顯示備援清單', 'error');
+            } finally {
+                elRefreshIcon.classList.remove('animate-spin');
+                renderCoupons();
+                populateCalculatorOptions();
+                updateCalc();
+            }
+        }
+
+        function getDistanceSq(lat1, lng1, lat2, lng2) {
+            const dLat = lat1 - lat2;
+            const dLng = lng1 - lng2;
+            return dLat * dLat + dLng * dLng;
+        }
+
+        let toastTimer;
+        function showToast(msg, type = 'success') {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toast-msg');
+            const toastIcon = document.getElementById('toast-icon');
+
+            toastMsg.textContent = msg;
+            toastIcon.className = type === 'error'
+                ? 'ph-fill ph-warning-circle text-amber-400 text-lg'
+                : 'ph-fill ph-check-circle text-emerald-400 text-lg';
+        function openExternalSearch(platform) {
+            const now = new Date();
+            const yearMonth = `${now.getFullYear()}年${now.getMonth() + 1}月`;
+            const regionKeyword = state.region === 'all' ? '' : getRegionLabel(state.region).split('（')[0].replace(/市|縣/g, '');
+            const userKeyword = state.query.trim();
+            const baseQuery = ['Uber 優惠碼', regionKeyword, userKeyword, yearMonth].filter(Boolean).join(' ');
+
+            const urlMap = {
+                google: `https://www.google.com/search?q=${encodeURIComponent(baseQuery)}`,
+                ptt: `https://www.google.com/search?q=${encodeURIComponent(`site:ptt.cc ${baseQuery}`)}`,
+                dcard: `https://www.google.com/search?q=${encodeURIComponent(`site:dcard.tw ${baseQuery}`)}`,
+                threads: `https://www.google.com/search?q=${encodeURIComponent(`site:threads.net ${baseQuery}`)}`
+            };
+            const targetUrl = urlMap[platform] || urlMap.google;
+            window.open(targetUrl, '_blank', 'noopener,noreferrer');
+        }
+
+        function renderCoupons() {
+            const kw = state.query.trim().toLowerCase();
+            const filtered = COUPONS.filter(c => {
+                const matchRegion = state.region === 'all' || (c.regions || []).includes('all') || (c.regions || []).includes(state.region);
+                let matchFilter = true;
+                if (state.filter === 'existing') {
+                    matchFilter = c.type === 'existing' || (c.tags || []).some(t => t.includes('舊戶'));
+                } else if (state.filter === 'new') {
+                    matchFilter = c.type === 'new' || (c.tags || []).some(t => t.includes('新戶'));
+                } else if (state.filter === 'airport') {
+                    matchFilter = c.type === 'airport';
+                }
+                let matchQuery = true;
+                if (kw) {
+                    const haystack = [
+                        c.code,
+                        c.title,
+                        c.discountText,
+                        c.subDiscount,
+                        c.description,
+                        ...(c.tags || [])
+                    ].join(' ').toLowerCase();
+                    matchQuery = haystack.includes(kw);
+                }
+                return matchRegion && matchFilter && matchQuery;
+            });
+                    state.region = closest.id;
+                    elRegionSelect.value = closest.id;
+                    updateLocationUI(closest.name, true);
+                    renderCoupons();
+                    showToast(`已定位至：${closest.name}`);
+                },
+                () => {
+                    updateLocationUI(getRegionLabel(state.region), false);
+                    elLocStatus.textContent = '無法取得定位權限，已為您保留目前選擇的地區。';
+                    showToast('定位未授權，請直接從下拉選單切換縣市', 'error');
+                },
+                { timeout: 8000 }
+            );
+        }
+
+        function getRegionLabel(regionId) {
+            if (regionId === 'all') return '全台灣';
+            const found = REGION_COORDS.find(r => r.id === regionId);
+            return found ? found.name : '台中市（含潭子/高鐵）';
+        }
+
+        function updateLocationUI(label, isAuto = false) {
+            elHeaderLocText.textContent = label.split('（')[0];
+            elLocStatus.textContent = isAuto
+                ? `已透過 GPS 定位為「${label}」，已優先排序當地適用券種。`
+                : `目前顯示「${label}」的適用優惠序號。`;
+        }
+
+        function getDaysLeft(expiryStr) {
+            const now = new Date();
+            const exp = new Date(expiryStr.replace(/\//g, '-') + 'T23:59:59+08:00');
+            return Math.ceil((exp - now) / (1000 * 60 * 60 * 24));
+        }
+
+        function renderCoupons() {
+            const filtered = COUPONS.filter(c => {
+                const matchRegion = state.region === 'all' || (c.regions || []).includes('all') || (c.regions || []).includes(state.region);
+                let matchFilter = true;
+                if (state.filter === 'existing') {
+                    matchFilter = c.type === 'existing' || (c.tags || []).some(t => t.includes('舊戶'));
+                } else if (state.filter === 'new') {
+                    matchFilter = c.type === 'new' || (c.tags || []).some(t => t.includes('新戶'));
+                } else if (state.filter === 'airport') {
+                    matchFilter = c.type === 'airport';
+                }
+                return matchRegion && matchFilter;
+            });
+
+            filtered.sort((a, b) => {
+                const aFeat = (a.featuredRegions || []).includes(state.region) ? 1 : 0;
+                const bFeat = (b.featuredRegions || []).includes(state.region) ? 1 : 0;
+                return bFeat - aFeat;
+            });
+
+            elResultCount.textContent = filtered.length;
+
+            if (filtered.length === 0) {
+                elCouponGrid.innerHTML = '';
+                elEmptyState.classList.remove('hidden');
+                return;
+            }
+
+            elEmptyState.classList.add('hidden');
+            elCouponGrid.innerHTML = filtered.map(c => {
+                const isFeatured = (c.featuredRegions || []).includes(state.region);
+                const daysLeft = getDaysLeft(c.expiry);
+                const isUrgent = daysLeft >= 0 && daysLeft <= 14;
+
+                const badgeHtml = isFeatured
+                    ? `<span class="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-600 text-white"><i class="ph-fill ph-map-pin"></i> 當地推薦</span>`
+                    : '';
+
+                const urgentHtml = isUrgent
+                    ? `<span class="text-[11px] font-semibold text-rose-600 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">剩 ${daysLeft} 天到期</span>`
+                    : `<span class="text-[11px] text-gray-500">效期至 ${c.expiry}</span>`;
+
+                const tagsHtml = (c.tags || []).map(t =>
+                    `<span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-gray-100 text-gray-700">${t}</span>`
+                ).join('');
+
+                return `
+                <article class="coupon-card bg-white rounded-2xl border border-gray-200/90 p-5 flex flex-col justify-between overflow-hidden">
+                    <div>
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="space-y-1.5">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    ${badgeHtml}
+                                    ${urgentHtml}
+                                </div>
+                                <h3 class="text-base sm:text-lg font-bold text-gray-900 leading-snug">${c.title}</h3>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <div class="text-xl sm:text-2xl font-extrabold text-black tracking-tight">${c.discountText}</div>
+                                <div class="text-[11px] font-medium text-emerald-700">${c.subDiscount || ''}</div>
+                            </div>
+                        </div>
+                        <p class="text-xs sm:text-sm text-gray-600 mt-3 leading-relaxed">${c.description || ''}</p>
+                        <div class="flex flex-wrap gap-1.5 mt-3">${tagsHtml}</div>
+                    </div>
+
+                    <div class="ticket-divider mt-5 pt-4 flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <span class="block text-[10px] uppercase tracking-wider text-gray-400 font-semibold">優惠序號</span>
+                            <code class="text-base sm:text-lg font-bold font-mono tracking-wider text-gray-900 select-all">${c.code}</code>
+                        </div>
+                        <button onclick="copyCode('${c.code}')" class="shrink-0 flex items-center gap-1.5 bg-black hover:bg-neutral-800 active:scale-95 text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-xl transition shadow-sm">
+                            <i class="ph ph-copy text-base"></i>
+                            <span>複製代碼</span>
+                        </button>
+                    </div>
+                </article>`;
+            }).join('');
+        }
+
+        function populateCalculatorOptions() {
+            const currentVal = elCalcCoupon.value;
+            const options = [
+                `<option value="none">不使用序號（僅刷卡回饋）</option>`,
+                ...COUPONS.map(c => `<option value="${c.id}">${c.code} — ${c.title} (${c.discountText})</option>`)
+            ];
+            elCalcCoupon.innerHTML = options.join('');
+            if (currentVal && [...elCalcCoupon.options].some(o => o.value === currentVal)) {
+                elCalcCoupon.value = currentVal;
+            } else if (COUPONS.length > 0) {
+                elCalcCoupon.value = COUPONS[0].id;
+            }
+        }
+
+        function updateCalc() {
+            const rawFare = Math.max(0, parseFloat(elCalcFare.value) || 0);
+            const couponId = elCalcCoupon.value;
+            const cardRate = parseFloat(elCalcCard.value) || 0;
+
+            let discount = 0;
+            if (couponId !== 'none') {
+                const c = COUPONS.find(x => x.id === couponId);
+                if (c) {
+                    if (c.calcType === 'percent') {
+                        discount = Math.min(Math.round(rawFare * (c.calcRate || 0)), c.calcCap || rawFare);
+                    } else if (c.calcType === 'fixed') {
+                        discount = Math.min(rawFare, c.calcValue || 0);
+                    }
+                }
+            }
+
+            const afterCoupon = Math.max(0, rawFare - discount);
+            const cashback = Math.round(afterCoupon * cardRate);
+            const finalCost = Math.max(0, afterCoupon - cashback);
+
+            elCalcDiscount.textContent = `-$${discount}`;
+            elCalcCashback.textContent = `-$${cashback}`;
+            elCalcFinal.textContent = `NT$ ${finalCost}`;
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            elRegionSelect.value = state.region;
+            updateLocationUI(getRegionLabel(state.region), false);
+
+            elRegionSelect.addEventListener('change', (e) => {
+                state.region = e.target.value;
+                updateLocationUI(getRegionLabel(state.region), false);
+                renderCoupons();
+            });
+
+            document.getElementById('btn-auto-locate').addEventListener('click', detectLocation);
+            document.getElementById('btn-locate-header').addEventListener('click', detectLocation);
+            document.getElementById('btn-refresh-data').addEventListener('click', () => loadCouponsFromJson(true));
+
+            elSearchInput.addEventListener('input', (e) => {
+                state.query = e.target.value;
+                elBtnClearSearch.classList.toggle('hidden', !state.query);
+                renderCoupons();
+            });
+
+            elBtnClearSearch.addEventListener('click', () => {
+                state.query = '';
+                elSearchInput.value = '';
+                elBtnClearSearch.classList.add('hidden');
+                elSearchInput.focus();
+                renderCoupons();
+            });
+
+            elFilterChips.forEach(chip => {
+                chip.addEventListener('click', () => {
+                    elFilterChips.forEach(c => {
+                        c.classList.remove('bg-black', 'text-white', 'active');
+                        c.classList.add('bg-gray-100', 'text-gray-700');
+                    });
+                    chip.classList.remove('bg-gray-100', 'text-gray-700');
+                    chip.classList.add('bg-black', 'text-white', 'active');
+                    state.filter = chip.dataset.filter;
+                    renderCoupons();
+                });
+            });
+
+            document.getElementById('btn-reset-filters').addEventListener('click', () => {
+                state.region = 'all';
+                state.filter = 'all';
+                state.query = '';
+                elRegionSelect.value = 'all';
+                elSearchInput.value = '';
+                elBtnClearSearch.classList.add('hidden');
+                updateLocationUI('全台灣', false);
+                elFilterChips.forEach(c => {
+                    const isAll = c.dataset.filter === 'all';
+                    c.classList.toggle('bg-black', isAll);
+                    c.classList.toggle('text-white', isAll);
+                    c.classList.toggle('bg-gray-100', !isAll);
+                    c.classList.toggle('text-gray-700', !isAll);
+                });
+                renderCoupons();
+            });
+
+            elCalcFare.addEventListener('input', updateCalc);
+            elCalcCoupon.addEventListener('change', updateCalc);
+            elCalcCard.addEventListener('change', updateCalc);
+
+            loadCouponsFromJson(false);
+        });
+    </script>
+</body>
+</html>
